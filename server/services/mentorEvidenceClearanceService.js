@@ -57,6 +57,10 @@ function anchorsForPoint(point = {}) {
  */
 async function findDocument(db, source = {}) {
     const lookups = [];
+    // The stored document id is the only unambiguous handle: offline-extracted guidelines have no PMID and
+    // share a title with older, thinner copies, so a title match would test the quote against the wrong text.
+    const documentId = Number(source.documentId ?? source.document_id);
+    if (Number.isInteger(documentId) && documentId > 0) lookups.push(['id = ?', documentId]);
     if (source.pmid) lookups.push(['pmid = ?', String(source.pmid)]);
     if (source.pmcid) lookups.push(['pmcid = ?', String(source.pmcid)]);
     if (source.doi) lookups.push(['LOWER(doi) = LOWER(?)', String(source.doi)]);
