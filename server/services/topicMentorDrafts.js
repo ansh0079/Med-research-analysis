@@ -142,10 +142,12 @@ function draftToKnowledge(page) {
 }
 
 /** Copy a human-approved or deterministically evidence-cleared draft into topic_knowledge. */
-async function publishDraft(db, { topicId, userId = null, now = new Date().toISOString() }) {
+async function publishDraft(db, { topicId, userId = null, now = new Date().toISOString(), republish = false }) {
     const row = await db.get('SELECT * FROM topic_mentor_drafts WHERE topic_id = ?', [String(topicId)]);
     if (!row) throw new Error('Draft not found');
-    if (row.published_at) throw new Error('Invalid state: draft is already published');
+    // A published draft that was later rebuilt goes back to needs_review but keeps its published_at. Re-publishing it is
+    // allowed only on request, and only from that state, so a live page is never replaced by accident.
+    if (row.published_at && !(republish && row.status === NEEDS_REVIEW)) throw new Error('Invalid state: draft is already published');
     const page = parse(row.page_json, {});
     if (!Array.isArray(page.teaching_points) || !page.teaching_points.length) throw new Error('Invalid state: draft has no evidence-backed teaching points');
 

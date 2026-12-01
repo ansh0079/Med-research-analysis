@@ -96,6 +96,30 @@ describe('topic mentor drafts', () => {
         await expect(publishDraft(fake, { topicId: 'topic-3' })).rejects.toThrow('already published');
     });
 
+    test('a rebuilt, previously published draft is re-published only on request and only from needs_review', async () => {
+        await upsertDrafts(db, [draft({ topicId: 'topic-republish', topic: 'asthma' })]);
+        const calls = [];
+        const live = { knowledge: { mentorMessage: 'live page' }, sourceArticles: [], status: 'human_reviewed' };
+        const fake = {
+            get: (...a) => db.get(...a),
+            run: (...a) => db.run(...a),
+            getTopicKnowledge: async () => live,
+            upsertTopicKnowledge: async (...a) => { calls.push(a); return { id: 1 }; },
+        };
+        await reviewDraft(db, { topicId: 'topic-republish', decision: 'approved', userId: 1 });
+        await publishDraft(fake, { topicId: 'topic-republish', userId: 1 });
+        // Still published: re-publishing is refused even when requested.
+        await expect(publishDraft(fake, { topicId: 'topic-republish', republish: true })).rejects.toThrow('already published');
+        // The page is rebuilt and returned to needs_review; published_at is kept.
+        await db.run("UPDATE topic_mentor_drafts SET status = 'needs_review' WHERE topic_id = ?", ['topic-republish']);
+        await expect(publishDraft(fake, { topicId: 'topic-republish' })).rejects.toThrow('already published');
+        const out = await publishDraft(fake, { topicId: 'topic-republish', userId: 1, republish: true });
+        expect(out.status).toBe('published');
+        expect(calls).toHaveLength(2);
+        const row = await db.get('SELECT previous_knowledge_json FROM topic_mentor_drafts WHERE topic_id = ?', ['topic-republish']);
+        expect(JSON.parse(row.previous_knowledge_json).knowledge.mentorMessage).toBe('live page');
+    });
+
     test('invalid decisions, missing drafts and approving an evidence-less draft are refused', async () => {
         await expect(reviewDraft(db, { topicId: 'topic-1', decision: 'maybe' })).rejects.toThrow('Invalid decision');
         await expect(reviewDraft(db, { topicId: 'nope', decision: 'approved' })).rejects.toThrow('not found');
