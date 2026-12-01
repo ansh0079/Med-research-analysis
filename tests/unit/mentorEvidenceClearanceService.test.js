@@ -70,4 +70,32 @@ describe('mentorEvidenceClearanceService', () => {
             expect(result.cleared).toBe(true);
         } finally { sqlite.close(); }
     });
+
+    test('resolves an offline-extracted guideline by documentId when it has no PMID and shares a title', async () => {
+        const Sqlite = require('better-sqlite3');
+        const sqlite = new Sqlite(':memory:');
+        try {
+            sqlite.exec(`CREATE TABLE guideline_documents (id INTEGER PRIMARY KEY, pmid TEXT, pmcid TEXT, doi TEXT, title TEXT,
+                document_label TEXT, evidence_tier TEXT, full_text TEXT, full_text_source TEXT, word_count INTEGER,
+                source_year INTEGER, source_url TEXT)`);
+            const insert = sqlite.prepare(`INSERT INTO guideline_documents (id, pmid, title, evidence_tier, full_text, full_text_source)
+                VALUES (?, ?, ?, 'guideline', ?, ?)`);
+            // Older, thinner copy with the same title and a lower id: the title lookup would pick it.
+            insert.run(5, '555', 'Shared Guideline Title', 'Short extraction that lacks the recommendation text.', 'jats');
+            insert.run(9, null, 'Shared Guideline Title', `Longer offline extraction. ${fullText}`, 'offline_extract');
+            const realDb = { get: async (sql, params) => sqlite.prepare(sql).get(...params) };
+            const point = (anchor) => ({ claim: 'Admissions fell.', evidenceAnchors: [anchor] });
+            const cited = { pmid: 'DOC9', documentId: 9, title: 'Shared Guideline Title', design: 'guideline' };
+            const result = await evaluateMentorEvidenceClearance(realDb, {
+                sources: [cited], teaching_points: [point({ pmid: 'DOC9', quote: fullText })],
+            });
+            expect(result.cleared).toBe(true);
+            // Without a documentId the same citation falls back to the title and picks the wrong row.
+            const { documentId, ...noId } = cited;
+            const fallback = await evaluateMentorEvidenceClearance(realDb, {
+                sources: [noId], teaching_points: [point({ pmid: 'DOC9', quote: fullText })],
+            });
+            expect(fallback.cleared).toBe(false);
+        } finally { sqlite.close(); }
+    });
 });
