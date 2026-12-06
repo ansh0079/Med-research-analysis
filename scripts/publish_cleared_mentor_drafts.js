@@ -14,7 +14,7 @@
  *
  * --republish handles drafts that were published once, then rebuilt and returned to needs_review (published_at is kept).
  * It selects only those rows and, with --apply, first copies the live topic_knowledge rows of the affected topics to
- * topic_knowledge_bak_republish_<UTC date> so the replaced pages can be restored.
+ * topic_knowledge_bak_republish_<UTC timestamp> (one table per run) so the replaced pages can be restored.
  */
 
 const { loadEnv } = require('../config');
@@ -28,9 +28,10 @@ const APPLY = args.includes('--apply');
 const REPUBLISH = args.includes('--republish');
 
 async function backupLivePages(db, topics) {
-    const table = `topic_knowledge_bak_republish_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`;
+    // One table per run: a date-only name made a second run on the same day skip its backup silently.
+    const table = `topic_knowledge_bak_republish_${new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 17)}`;
     const marks = topics.map(() => '?').join(',');
-    await db.run(`CREATE TABLE IF NOT EXISTS ${table} AS SELECT * FROM topic_knowledge WHERE LOWER(topic) IN (${marks})`, topics.map((t) => String(t).toLowerCase()));
+    await db.run(`CREATE TABLE ${table} AS SELECT * FROM topic_knowledge WHERE LOWER(topic) IN (${marks})`, topics.map((t) => String(t).toLowerCase()));
     const copied = await db.get(`SELECT COUNT(*) AS n FROM ${table}`);
     return { table, rows: Number(copied?.n ?? 0) };
 }
