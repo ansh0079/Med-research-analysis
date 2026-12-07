@@ -81,6 +81,26 @@ describe('ingest_part4_sources', () => {
         } finally { sqlite.close(); }
     });
 
+    test('a short title is accepted only when the document has an identifier', async () => {
+        const { db, sqlite } = makeDb();
+        try {
+            const r = await ingestPart4Sources({
+                db, apply: true,
+                docs: [
+                    doc({ title: 'Work-related asthma.', pmid: '34406224' }),
+                    doc({ title: 'Aspiration pneumonia.', pmid: null, pmcid: null, doi: null }),
+                ],
+            });
+            expect(r.totals.inserted).toBe(1);
+            expect(r.totals.rejected).toBe(1);
+            expect(r.docs[1].result).toMatch(/no PMID\/PMCID\/DOI/);
+            // the identifier, not the short title, finds it again
+            const again = await ingestPart4Sources({ db, apply: true, docs: [doc({ title: 'Work-related asthma.', pmid: '34406224' })] });
+            expect(again.totals.alreadyStored).toBe(1);
+            expect(again.docs[0].matchedBy).toBe('pmid');
+        } finally { sqlite.close(); }
+    });
+
     test('rollback removes uncited rows and keeps a row a draft cites', async () => {
         const { db, sqlite } = makeDb();
         try {
