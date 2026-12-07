@@ -49,7 +49,10 @@ async function ingestPart4Sources({ db, docs, apply = false, now = new Date().to
         if (!TIERS.has(d.evidence_tier)) { entry.result = `rejected: tier '${d.evidence_tier}' not allowed`; report.totals.rejected++; report.docs.push(entry); continue; }
         if (!label) { entry.result = 'rejected: document_label required'; report.totals.rejected++; report.docs.push(entry); continue; }
         if (text.length < MIN_CHARS) { entry.result = `rejected: only ${text.length} characters`; report.totals.rejected++; report.docs.push(entry); continue; }
-        if (!d.title || String(d.title).trim().length < 25) { entry.result = 'rejected: title missing or too short'; report.totals.rejected++; report.docs.push(entry); continue; }
+        // A short title is too weak to match on by itself, so it is only accepted when an identifier can match instead.
+        const hasId = Boolean(cleanPmid(d.pmid) || cleanPmcid(d.pmcid) || cleanDoi(d.doi));
+        const titleLen = String(d.title || '').trim().length;
+        if (titleLen < 5 || (titleLen < 25 && !hasId)) { entry.result = 'rejected: title missing, or short with no PMID/PMCID/DOI'; report.totals.rejected++; report.docs.push(entry); continue; }
         const found = await findExisting(db, d);
         if (found) {
             const r = found.row;
