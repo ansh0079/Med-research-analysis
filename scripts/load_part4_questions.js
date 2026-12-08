@@ -71,6 +71,10 @@ async function loadPart4Questions({ db, pack, apply = false, minMcqs = 5, now = 
                 } catch (e) { (entry.storeErrors ||= []).push(String(e.message).slice(0, 140)); }
             }
             entry.questionsStored = stored;
+            if (stored) {
+                const { linkTopicDocuments } = require('../server/services/topicDocumentLinks');
+                entry.documentLinks = await linkTopicDocuments(db, { topicId: t.topicId, topic: t.topic, documentIds: [t.docId], batchId: pack.batchId, usedBy: 'questions', now });
+            }
             if (stored >= minMcqs) {
                 const fresh = await rep.findMcqDrafts(db, t.topicId, t.topic);
                 const retired = await rep.retireOldMcqDrafts(db, { mcqRows: fresh.filter((r) => oldRows.some((o) => o.id === r.id)), keepBatchId: pack.batchId, now });
