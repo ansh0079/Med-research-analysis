@@ -163,6 +163,13 @@ async function main() {
             }
             entry.mcqsStored = stored;
             if (rejected.length) entry.mcqsRejected = rejected.slice(0, 3);
+            // Record the topic <-> document links this load relies on (synopsis points, and the questions that stored).
+            const { linkTopicDocuments } = require('../server/services/topicDocumentLinks');
+            const linkedIds = [
+                ...points.map((p) => p.evidence_anchors[0].documentId),
+                ...(stored ? questions.map((q) => q.replacement.answerEvidenceAnchor.documentId) : []),
+            ];
+            entry.documentLinks = await linkTopicDocuments(db, { topicId: t.topicId, topic: t.topic, documentIds: linkedIds, batchId: pack.batchId, usedBy: 'synopsis and questions', now });
             // Retire the earlier MCQ drafts only when the new batch stored enough verified questions.
             if (existing && oldMcqRows.length) {
                 if (stored >= MIN_MCQS) {

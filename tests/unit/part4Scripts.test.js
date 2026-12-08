@@ -28,6 +28,9 @@ function makeDb() {
     sqlite.exec(read('125_evidence_locked_mcq_draft_promotion.sql'));
     sqlite.exec(`CREATE TABLE teaching_objects (id INTEGER PRIMARY KEY AUTOINCREMENT, object_key TEXT UNIQUE, object_type TEXT, topic TEXT,
         object_payload TEXT, review_state TEXT, curriculum_topic_id TEXT)`);
+    sqlite.exec(`CREATE TABLE topic_documents (id INTEGER PRIMARY KEY AUTOINCREMENT, topic_id TEXT NOT NULL, topic TEXT NOT NULL, pmid TEXT NOT NULL,
+        doc_kind TEXT, fit TEXT, source_batch TEXT, note TEXT, review_state TEXT NOT NULL DEFAULT 'unreviewed', reviewed_by TEXT, reviewed_at TEXT,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL, guideline_document_id INTEGER, UNIQUE (topic_id, pmid))`);
     sqlite.exec('CREATE TABLE topic_mentor_drafts (topic_id TEXT PRIMARY KEY, topic TEXT, page_json TEXT, evidence_json TEXT, status TEXT)');
     const db = {
         async get(sql, p = []) { return sqlite.prepare(sql).get(...p); },
@@ -164,6 +167,8 @@ describe('load_part4_questions', () => {
             const served = JSON.parse(sqlite.prepare("SELECT object_payload FROM teaching_objects WHERE object_key LIKE 'verified-mcq:%'").get().object_payload).mcqs;
             expect(served).toHaveLength(5);
             expect(served.every((q) => q.reviewStatus === 'needs_review')).toBe(true);
+            const link = sqlite.prepare("SELECT * FROM topic_documents WHERE topic_id = 'ct-1'").get();
+            expect(link).toMatchObject({ guideline_document_id: docId, pmid: '12345678', review_state: 'confirmed', source_batch: 'test-batch' });
 
             await rollbackPart4(db, { batchId: 'test-batch', apply: true, now: '2026-12-06T13:00:00.000Z' });
             expect(sqlite.prepare("SELECT review_state FROM evidence_locked_mcq_drafts WHERE draft_key = 'oldkey0000000000aaaa'").get().review_state).toBe('unreviewed');
