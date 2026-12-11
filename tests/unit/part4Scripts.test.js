@@ -188,4 +188,68 @@ describe('load_part4_questions', () => {
             expect(sqlite.prepare("SELECT COUNT(*) n FROM evidence_locked_mcq_drafts WHERE batch_id = 'test-batch'").get().n).toBe(0);
         } finally { sqlite.close(); }
     });
+
+    test('multi-document topic loads and links every used document; a quote not in its own document is rejected', async () => {
+        const { db, sqlite } = makeDb();
+        try {
+            const doc1Id = await seed(db, sqlite);
+            const secondSentence = 'Second document guidance recommends checking baseline hepatic transaminases prior to starting therapy.';
+            await ingestPart4Sources({
+                db,
+                apply: true,
+                docs: [doc({
+                    catalogue_id: '2',
+                    title: 'Second guideline document for multi-document topic loading',
+                    pmid: '87654321',
+                    full_text: `${'Filler background text that is only here to make the second document long enough. '.repeat(60)}${secondSentence}`,
+                })],
+            });
+            const doc2Id = sqlite.prepare("SELECT id FROM guideline_documents WHERE pmid = '87654321'").get().id;
+
+            const multiPack = {
+                batchId: 'multi-doc-batch',
+                topics: [{
+                    ...TOPIC,
+                    docId: doc1Id,
+                    mcqs: [
+                        ...SENTENCES.slice(0, 4).map((s, i) => ({
+                            stem: `Doc1 question ${i + 1}?`,
+                            options: ['A: First option', 'B: Second option', 'C: Third option', 'D: Fourth option'],
+                            answer: 'ABCD'[i % 4],
+                            explanation: 'From doc 1.',
+                            quote: s,
+                        })),
+                        {
+                            stem: 'Doc2 question 5?',
+                            options: ['A: First option', 'B: Second option', 'C: Third option', 'D: Fourth option'],
+                            answer: 'A',
+                            explanation: 'From doc 2.',
+                            quote: secondSentence,
+                            docId: doc2Id,
+                        },
+                    ],
+                }],
+            };
+
+            const loaded = await loadPart4Questions({ db, pack: multiPack, apply: true, now: '2026-12-10T12:00:00.000Z' });
+            expect(loaded.topics[0].result).toBe('loaded');
+            expect(loaded.topics[0].questionsVerified).toBe('5/5');
+            expect(loaded.topics[0].questionsStored).toBe(5);
+            const links = sqlite.prepare("SELECT guideline_document_id, pmid, review_state FROM topic_documents WHERE topic_id = 'ct-1' ORDER BY guideline_document_id").all();
+            expect(links).toEqual([
+                { guideline_document_id: doc1Id, pmid: '12345678', review_state: 'confirmed' },
+                { guideline_document_id: doc2Id, pmid: '87654321', review_state: 'confirmed' },
+            ]);
+
+            // Now point q5 to doc1Id while keeping secondSentence (which is only in doc2Id) -> rejected!
+            const mismatchPack = JSON.parse(JSON.stringify(multiPack));
+            mismatchPack.batchId = 'mismatch-batch';
+            mismatchPack.topics[0].mcqs[4].docId = doc1Id;
+            const rejectedRes = await loadPart4Questions({ db, pack: mismatchPack, apply: true, now: '2026-12-10T12:05:00.000Z' });
+            expect(rejectedRes.topics[0].questionsVerified).toBe('4/5');
+            expect(rejectedRes.topics[0].rejected).toEqual([{ index: 4, why: 'quote not found in stored text' }]);
+            expect(rejectedRes.topics[0].result).toMatch(/^skipped/);
+            expect(sqlite.prepare("SELECT COUNT(*) n FROM evidence_locked_mcq_drafts WHERE batch_id = 'mismatch-batch'").get().n).toBe(0);
+        } finally { sqlite.close(); }
+    });
 });

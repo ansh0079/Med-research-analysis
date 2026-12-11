@@ -6,8 +6,8 @@
  *   node scripts/load_part4_questions.js --file pack.json [--apply] [--min-mcqs 5] [--report out.json]
  *   node scripts/load_part4_questions.js --rollback BATCH_ID [--topic-id ID] [--apply]
  *
- * Pack: { batchId, topics: [{ topicId, topic, docId, mcqs: [{ stem, options: ["A: ..",..4], answer, explanation, quote }] }] }
- *  - docId is the production guideline_documents id whose stored full text holds every quote of the topic.
+ * Pack: { batchId, topics: [{ topicId, topic, docId, mcqs: [{ stem, options: ["A: ..",..4], answer, explanation, quote, docId? }] }] }
+ *  - Each question may carry its own docId (falling back to the topic docId) for the production guideline_documents id whose stored full text holds its quote.
  *  - Every question is verified again by storeVerifiedDraft (exact quote in stored full text); a failing question is rejected.
  *  - New drafts are stored as review_state 'unreviewed'; promotion serves them labelled "Needs review".
  *  - Mentor pages are never touched. A topic whose existing MCQ drafts include a clinician-approved draft keeps that draft.
@@ -31,24 +31,36 @@ async function loadPart4Questions({ db, pack, apply = false, minMcqs = 5, now = 
     const backupRows = [];
     for (const t of pack.topics) {
         const entry = { topic: t.topic, topicId: t.topicId, docId: t.docId };
-        const doc = await db.get('SELECT id, title, full_text, full_text_source FROM guideline_documents WHERE id = ?', [t.docId]);
-        if (!doc) { entry.result = `skipped: document ${t.docId} not found`; report.topics.push(entry); continue; }
-        const text = norm(doc.full_text);
+        const docCache = new Map();
+        const getDoc = async (docId) => {
+            const key = String(docId);
+            if (!docCache.has(key)) {
+                const doc = await db.get('SELECT id, title, full_text, full_text_source FROM guideline_documents WHERE id = ?', [docId]);
+                docCache.set(key, { doc, text: doc ? norm(doc.full_text) : '' });
+            }
+            return docCache.get(key);
+        };
         const verified = [];
         const rejected = [];
-        t.mcqs.forEach((q, i) => {
-            if (norm(q.quote).length < 40 || !text.includes(norm(q.quote))) { rejected.push({ index: i, why: 'quote not found in stored text' }); return; }
-            if (!Array.isArray(q.options) || q.options.length !== 4 || !/^[A-D]$/.test(q.answer)) { rejected.push({ index: i, why: 'bad options or answer' }); return; }
+        for (let i = 0; i < t.mcqs.length; i++) {
+            const q = t.mcqs[i];
+            const qDocId = q.docId ?? t.docId;
+            if (!qDocId) { rejected.push({ index: i, why: 'missing document id' }); continue; }
+            const cached = await getDoc(qDocId);
+            if (!cached.doc) { rejected.push({ index: i, why: `document ${qDocId} not found` }); continue; }
+            if (norm(q.quote).length < 40 || !cached.text.includes(norm(q.quote))) { rejected.push({ index: i, why: 'quote not found in stored text' }); continue; }
+            if (!Array.isArray(q.options) || q.options.length !== 4 || !/^[A-D]$/.test(q.answer)) { rejected.push({ index: i, why: 'bad options or answer' }); continue; }
             verified.push({
                 index: i,
+                docId: qDocId,
                 replacement: {
                     questionType: 'clinical_application', difficulty: 'medium', question: q.stem, options: q.options,
                     correctAnswer: q.answer, explanation: q.explanation,
-                    answerEvidenceAnchor: { documentId: t.docId, exactQuote: norm(q.quote) },
-                    explanationEvidenceAnchors: [{ documentId: t.docId, exactQuote: norm(q.quote) }],
+                    answerEvidenceAnchor: { documentId: qDocId, exactQuote: norm(q.quote) },
+                    explanationEvidenceAnchors: [{ documentId: qDocId, exactQuote: norm(q.quote) }],
                 },
             });
-        });
+        }
         entry.questionsVerified = `${verified.length}/${t.mcqs.length}`;
         if (rejected.length) entry.rejected = rejected.slice(0, 5);
         const oldRows = await rep.findMcqDrafts(db, t.topicId, t.topic);
@@ -64,16 +76,18 @@ async function loadPart4Questions({ db, pack, apply = false, minMcqs = 5, now = 
             backupRows.push({ topic_id: t.topicId, replacement_id: replacementId, evidence_locked_mcq_drafts: oldRows });
             if (backupPath) { try { fs.writeFileSync(backupPath, JSON.stringify(backupRows, null, 2)); } catch { /* database copy is authoritative */ } }
             let stored = 0;
+            const usedDocIds = new Set();
             for (const q of verified) {
                 try {
                     await storeVerifiedDraft(db, { batchId: pack.batchId, topic: t.topic, curriculumTopicId: t.topicId, sourceObjectKey: `${pack.batchId}:${t.topicId}`, sourceQuestionIndex: q.index, replacement: q.replacement });
                     stored++;
+                    usedDocIds.add(q.docId);
                 } catch (e) { (entry.storeErrors ||= []).push(String(e.message).slice(0, 140)); }
             }
             entry.questionsStored = stored;
             if (stored) {
                 const { linkTopicDocuments } = require('../server/services/topicDocumentLinks');
-                entry.documentLinks = await linkTopicDocuments(db, { topicId: t.topicId, topic: t.topic, documentIds: [t.docId], batchId: pack.batchId, usedBy: 'questions', now });
+                entry.documentLinks = await linkTopicDocuments(db, { topicId: t.topicId, topic: t.topic, documentIds: [...usedDocIds], batchId: pack.batchId, usedBy: 'questions', now });
             }
             if (stored >= minMcqs) {
                 const fresh = await rep.findMcqDrafts(db, t.topicId, t.topic);
