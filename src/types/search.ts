@@ -85,7 +85,7 @@ export interface LowRecallLearning {
   reason?: 'pubmed_zero_hit' | 'sparse_ranked_results' | string;
 }
 
-export type EvidenceLaneKey = 'guidelines' | 'landmark_trials' | 'reviews' | 'supporting';
+export type EvidenceLaneKey = 'guidelines' | 'meta_analyses' | 'landmark_trials' | 'reviews' | 'supporting';
 
 export interface SearchPackLane {
   key: EvidenceLaneKey;

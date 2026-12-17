@@ -8,8 +8,9 @@ import type { Article, EvidenceLaneKey, SearchPack } from '@types';
 const LANE_LABELS: Record<EvidenceLaneKey, string> = {
   guidelines: 'Guidelines',
   landmark_trials: 'Landmark trials',
-  reviews: 'Reviews / meta-analyses',
-  supporting: 'Supporting evidence',
+  meta_analyses: 'Meta-analyses and systematic reviews',
+  reviews: 'Review articles',
+  supporting: 'Other literature',
 };
 
 /** Keep the server's ranked order. A heading starts only when the lane changes. */

@@ -25,7 +25,8 @@ describe('evidence lanes', () => {
         expect(classifyEvidenceLane({
             title: 'Systematic review of anticoagulation in PE',
             pubtype: ['Systematic Review'],
-        })).toBe('reviews');
+        })).toBe('meta_analyses');
+        expect(classifyEvidenceLane({ title: 'Managing PE', pubtype: ['Review'] })).toBe('reviews');
         expect(classifyEvidenceLane({
             title: 'Cohort of ward patients with AKI',
             pubtype: ['Observational Study'],
@@ -147,6 +148,21 @@ describe('evidence lanes', () => {
             { uid: 'trial', _evidenceLane: 'landmark_trials', _evidenceRank: 1 },
             { uid: 'review', _evidenceLane: 'reviews', _evidenceRank: 2 },
         ], { intent: 'diagnostic' });
-        expect(diagnostic.map((row) => row.uid)).toEqual(['review', 'trial']);
+        expect(diagnostic.map((row) => row.uid)).toEqual(['trial', 'review']);
+    });
+
+    test('groups read guidelines, meta-analyses, trials, reviews, other; newest first within each', () => {
+        const rows = [
+            { uid: 'other', _evidenceLane: 'supporting', year: 2026 },
+            { uid: 'review', _evidenceLane: 'reviews', year: 2026 },
+            { uid: 'trial', _evidenceLane: 'landmark_trials', year: 2014 },
+            { uid: 'meta', _evidenceLane: 'meta_analyses', year: 2020 },
+            { uid: 'guide-old', _evidenceLane: 'guidelines', pubdate: '2018 Mar', _evidenceRank: 1 },
+            { uid: 'guide-new', _evidenceLane: 'guidelines', pubdate: '2024 Jan', _evidenceRank: 5 },
+        ];
+        for (const intent of ['general', 'prognostic', 'mechanistic']) {
+            expect(rankArticlesWithinLanes(rows, { intent }).map((row) => row.uid))
+                .toEqual(['guide-new', 'guide-old', 'meta', 'trial', 'review', 'other']);
+        }
     });
 });

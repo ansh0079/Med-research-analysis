@@ -15,7 +15,7 @@ export interface SearchWorkspaceUrlState {
 
 const TABS = new Set<SearchWorkspaceTab>(['evidence', 'guidelines', 'learn']);
 const LENSES = new Set<ResultLens>(['all', 'open_access', 'high_quality', 'recent', 'practice_changing']);
-const LANES = new Set<EvidenceLaneKey | 'all'>(['all', 'guidelines', 'landmark_trials', 'reviews', 'supporting']);
+const LANES = new Set<EvidenceLaneKey | 'all'>(['all', 'guidelines', 'meta_analyses', 'landmark_trials', 'reviews', 'supporting']);
 const SORTS = new Set<ResultSort>(['relevance', 'newest', 'citations', 'quality']);
 const SOURCES = new Set<DataSource>(['pubmed', 'crossref', 'openalex', 'europepmc']);
 

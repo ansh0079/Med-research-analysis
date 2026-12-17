@@ -16,21 +16,19 @@ const {
     articleMatchesConditionTerm,
 } = require('../../utils/conditionQuery');
 
-const EVIDENCE_LANES = Object.freeze(['guidelines', 'landmark_trials', 'reviews', 'supporting']);
+const EVIDENCE_LANES = Object.freeze(['guidelines', 'meta_analyses', 'landmark_trials', 'reviews', 'supporting']);
 const { rankLaneV2 } = require('./laneScoring');
 
 const SEMANTIC_RESCUE_CAP = 2;
 
-/** Lane display order follows query intent rather than one fixed hierarchy. */
-const LANE_ORDER_BY_INTENT = Object.freeze({
-    guideline: ['guidelines', 'reviews', 'landmark_trials', 'supporting'],
-    therapeutic: ['guidelines', 'landmark_trials', 'reviews', 'supporting'],
-    diagnostic: ['guidelines', 'reviews', 'landmark_trials', 'supporting'],
-    prognostic: ['reviews', 'landmark_trials', 'supporting', 'guidelines'],
-    epidemiological: ['reviews', 'supporting', 'guidelines', 'landmark_trials'],
-    mechanistic: ['supporting', 'reviews', 'landmark_trials', 'guidelines'],
-    general: ['guidelines', 'landmark_trials', 'reviews', 'supporting'],
-});
+/**
+ * One reading order for every query, so a clinician always finds things in the same place:
+ * guidelines, meta-analyses, landmark trials, review articles, other literature.
+ */
+const LANE_ORDER_BY_INTENT = Object.freeze(Object.fromEntries(
+    ['guideline', 'therapeutic', 'diagnostic', 'prognostic', 'epidemiological', 'mechanistic', 'general']
+        .map((intent) => [intent, EVIDENCE_LANES]),
+));
 
 function laneOrderForIntent(intent) {
     return LANE_ORDER_BY_INTENT[intent] || LANE_ORDER_BY_INTENT.general;
@@ -39,14 +37,16 @@ function laneOrderForIntent(intent) {
 const LANE_LABELS = Object.freeze({
     guidelines: 'Guidelines',
     landmark_trials: 'Landmark trials',
-    reviews: 'Reviews / meta-analyses',
-    supporting: 'Supporting evidence',
+    meta_analyses: 'Meta-analyses and systematic reviews',
+    reviews: 'Review articles',
+    supporting: 'Other literature',
 });
 
 const EMPTY_LANE_COPY = Object.freeze({
     guidelines: 'No verified current guideline is registered for this scope.',
     landmark_trials: 'No defining trial is recorded for this topic.',
-    reviews: 'No eligible systematic review or meta-analysis was found.',
+    meta_analyses: 'No eligible systematic review or meta-analysis was found.',
+    reviews: 'No eligible review article was found.',
     supporting: 'No additional eligible evidence was found.',
 });
 
@@ -61,7 +61,16 @@ function isSystematicReviewOrMetaAnalysis(article) {
     }
     const title = String(article?.title || '').toLowerCase();
     if (/\bsystematic review\b|\bmeta-analys[ie]s\b/.test(title)) return true;
-    return (article?._ebmScore ?? 0) >= 7;
+    return (article?._ebmScore ?? 0) >= 7 && !isRCT(article);
+}
+
+function isReviewArticle(article) {
+    if (pubtypesOf(article).some((p) => p === 'review' || p === 'review-article')) return true;
+    return /\breview\b/i.test(String(article?.title || ''));
+}
+
+function publicationYear(article) {
+    return Number(String(article?.year || article?.pubdate || '').slice(0, 4)) || 0;
 }
 
 /**
@@ -85,7 +94,8 @@ function classifyEvidenceLane(article, { landmarkCutoff = Number.POSITIVE_INFINI
     if (isRCT(article) && hasCitationData(article) && getCitationCount(article) >= landmarkCutoff) {
         return 'landmark_trials';
     }
-    if (isSystematicReviewOrMetaAnalysis(article)) return 'reviews';
+    if (isSystematicReviewOrMetaAnalysis(article)) return 'meta_analyses';
+    if (isReviewArticle(article)) return 'reviews';
     return 'supporting';
 }
 
@@ -251,7 +261,7 @@ function scoreArticleInLane(article, lane) {
         if (isRCT(article)) score += 8;
         return score;
     }
-    if (lane === 'reviews') {
+    if (lane === 'meta_analyses' || lane === 'reviews') {
         let score = inverted + learningBonus;
         if (year >= 2020) score += 10;
         return score;
@@ -301,12 +311,7 @@ function laneShadowSummary(articles = []) {
 
 /** Rank independently inside each lane with lane-specific scores, then concatenate in intent order. */
 function rankArticlesWithinLanes(articles = [], { intent = 'general', laneRanking = laneRankingMode(), queryContext = {} } = {}) {
-    const groups = {
-        guidelines: [],
-        landmark_trials: [],
-        reviews: [],
-        supporting: [],
-    };
+    const groups = Object.fromEntries(EVIDENCE_LANES.map((key) => [key, []]));
     for (const article of Array.isArray(articles) ? articles : []) {
         const lane = groups[article?._evidenceLane] ? article._evidenceLane : 'supporting';
         groups[lane].push(article);
@@ -319,7 +324,10 @@ function rankArticlesWithinLanes(articles = [], { intent = 'general', laneRankin
         }
         const ranked = groups[key]
             .map((article) => ({ article, score: scoreArticleInLane(article, key) }))
-            .sort((a, b) => b.score - a.score || (Number(a.article._evidenceRank) || 9999) - (Number(b.article._evidenceRank) || 9999))
+            // Newest first inside a group; the lane score only separates papers from the same year.
+            .sort((a, b) => publicationYear(b.article) - publicationYear(a.article)
+                || b.score - a.score
+                || (Number(a.article._evidenceRank) || 9999) - (Number(b.article._evidenceRank) || 9999))
             .map(({ article, score }) => ({ ...article, _laneScore: score }));
         if (laneRanking === 'shadow') {
             const v2 = rankLaneV2(groups[key], key, queryContext);
