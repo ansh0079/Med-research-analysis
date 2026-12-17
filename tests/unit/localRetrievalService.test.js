@@ -37,4 +37,15 @@ describe('localRetrievalService', () => {
         expect(result.articles).toHaveLength(1);
         expect(result.articles[0].uid).toBe('a');
     });
+
+    test('drops cached guidelines that only share words with the query in their abstract', async () => {
+        const db = { searchCachedArticlesLocal: jest.fn(async () => [
+            { uid: 'akd', title: 'Acute kidney disease and renal recovery: consensus report', abstract: 'Acute kidney injury and chronic kidney disease; liver failure.' },
+            { uid: 'af', title: 'Practical guide on oral anticoagulants in atrial fibrillation', abstract: 'Chronic liver disease, acute coronary syndrome, heart failure.' },
+            { uid: 'easl', title: 'EASL guidelines on acute-on-chronic liver failure', abstract: '' },
+            { uid: 'short', title: 'The Global ACLF Consensus', abstract: '' },
+        ]) };
+        const result = await searchLocalArticleCache(db, { query: 'Acute-On-Chronic Liver Failure (ACLF)' });
+        expect(result.articles.map((a) => a.uid).sort()).toEqual(['easl', 'short']);
+    });
 });

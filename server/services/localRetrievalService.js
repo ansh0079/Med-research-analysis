@@ -63,6 +63,15 @@ function rankLocalArticlesHybrid(articles = [], query = '', limit = 20) {
         .slice(0, safeLimit);
 }
 
+// Cached rows come back from a loose text match, so a shared word in an abstract
+// ("acute", "failure") was enough to show an unrelated guideline. The title has to
+// be about the query: half its words, or the acronym it gives in brackets.
+function isCachedArticleOnTopic(query, article = {}) {
+    if (assessTopicRelevance(query, { title: article.title }).accepted) return true;
+    const acronym = /\(([A-Z][A-Z0-9-]{1,9})\)/.exec(String(query))?.[1];
+    return Boolean(acronym) && new RegExp(`\\b${acronym}\\b`).test(String(article.title || ''));
+}
+
 async function searchLocalArticleCache(db, {
     query,
     limit = 20,
@@ -84,7 +93,8 @@ async function searchLocalArticleCache(db, {
         url: doc.source_url, documentId: doc.id, fullTextSource: doc.full_text_source,
         pubtype: classifyImportedDocument({ title: doc.title }) === 'clinical_practice_guideline' ? ['Practice Guideline'] : [],
     })).filter((article) => assessTopicRelevance(query, article).accepted);
-    const articles = [...new Map([...cached, ...local].map((article) => [String(article.pmid || article.uid || article.doi), article])).values()];
+    const onTopic = cached.filter((article) => isCachedArticleOnTopic(query, article));
+    const articles = [...new Map([...onTopic, ...local].map((article) => [String(article.pmid || article.uid || article.doi), article])).values()];
     const ranked = rankLocalArticlesHybrid(articles, query, limit);
     return {
         articles: ranked,
@@ -96,6 +106,7 @@ async function searchLocalArticleCache(db, {
 }
 
 module.exports = {
+    isCachedArticleOnTopic,
     localHybridScore,
     rankLocalArticlesHybrid,
     searchLocalArticleCache,
