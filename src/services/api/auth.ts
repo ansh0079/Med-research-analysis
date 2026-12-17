@@ -40,6 +40,9 @@ export class AuthApi extends BaseApiClient {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(credentials),
     });
+    // The shared handler turns every 401 into AUTH_REQUIRED, which on the sign-in
+    // screen told the user to sign in while they were trying to.
+    if (response.status === 401) throw new Error('Wrong email or password.');
     if (!response.ok) {
       await this.parseErrorResponse(response);
     }
