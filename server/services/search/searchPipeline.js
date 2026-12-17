@@ -651,6 +651,7 @@ async function fetchSharedSearchEvidence({
                 hydrateEvidenceMemoryArticles,
                 blendLiveWithEvidenceMemory,
             } = require('../topic/topicEvidenceMemoryService');
+            const { isCachedArticleOnTopic } = require('../localRetrievalService');
             topicEvidenceMemory = await getTopicEvidenceMemory(db, query).catch(() => null);
             const hydratedMemory = await hydrateEvidenceMemoryArticles(db, topicEvidenceMemory, { limit: 16 });
             const memoryStudyFiltered = filterByStudyType(hydratedMemory, parsedStudyTypes, { trustPubmedQueryFilter: false });
@@ -661,7 +662,10 @@ async function fetchSharedSearchEvidence({
                 parsedYearFilters,
                 pico,
                 queryAliases: telemetry.clinicalAliases,
-            }).map(sanitizeArticleOutput);
+            }).map(sanitizeArticleOutput)
+                // Memory remembers whatever was once shown, mistakes included, so a remembered paper needs a
+                // title on the query too. Pinned landmark trials often omit the condition from the title.
+                .filter((article) => article._memoryRole === 'landmark' || isCachedArticleOnTopic(query, article));
             const blended = blendLiveWithEvidenceMemory(sanitized, topicEvidenceMemory, {
                 memoryArticles: memoryRelevant,
                 maxInject: 6,

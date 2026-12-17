@@ -91,7 +91,7 @@ export const ResultLensToolbar: React.FC<ResultLensToolbarProps> = ({
 
   const laneOrder: EvidenceLaneKey[] = searchPack?.displayOrder?.length
     ? searchPack.displayOrder
-    : ['guidelines', 'landmark_trials', 'reviews', 'supporting'];
+    : ['guidelines', 'meta_analyses', 'landmark_trials', 'reviews', 'supporting'];
   const lanes = searchPack
     ? laneOrder
       .map((key) => searchPack.lanes[key])

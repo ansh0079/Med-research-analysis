@@ -40,6 +40,9 @@ const LANE_FEATURE_WEIGHTS = Object.freeze({
     reviews: Object.freeze({
         topical: 0.35, design: 0.25, freshness: 0.20, directness: 0.10, methodological_quality: 0.10,
     }),
+    meta_analyses: Object.freeze({
+        topical: 0.35, design: 0.25, freshness: 0.20, directness: 0.10, methodological_quality: 0.10,
+    }),
     supporting: Object.freeze({
         topical: 0.50, design: 0.25, freshness: 0.15, citation_prominence: 0.10,
     }),
@@ -53,6 +56,7 @@ const LANE_FEATURE_WEIGHTS = Object.freeze({
 const FRESHNESS_RULES = Object.freeze({
     guidelines: Object.freeze({ fullYears: 5, zeroYears: 15, floor: 0.4 }),
     reviews: Object.freeze({ fullYears: 3, zeroYears: 10, floor: 0.3 }),
+    meta_analyses: Object.freeze({ fullYears: 3, zeroYears: 10, floor: 0.3 }),
     landmark_trials: Object.freeze({ fullYears: 10, zeroYears: 40, floor: 0.75 }),
     supporting: Object.freeze({ fullYears: 5, zeroYears: 20, floor: 0.4 }),
 });
@@ -96,14 +100,15 @@ const DESIGN_STRENGTH = Object.freeze({
 function design(article, lane) {
     const canonical = clinicalFacts(article).design;
     if (!canonical) return null; // untyped and untitled: unknown, not weak
-    const table = lane === 'reviews' ? DESIGN_STRENGTH.reviews : DESIGN_STRENGTH.default;
+    const synthesis = lane === 'reviews' || lane === 'meta_analyses';
+    const table = synthesis ? DESIGN_STRENGTH.reviews : DESIGN_STRENGTH.default;
     // A meta-analysis that is also a systematic review is the strongest review evidence there is.
-    if (lane === 'reviews' && canonical === 'meta_analysis') {
+    if (synthesis && canonical === 'meta_analysis') {
         const sr = pubtypes(article).some((t) => t.includes('systematic review'))
             || /\bsystematic review\b/i.test(String(article?.title || ''));
         return sr ? 1 : 0.9;
     }
-    return table[canonical] ?? (lane === 'reviews' ? 0.5 : 0.4);
+    return table[canonical] ?? (synthesis ? 0.5 : 0.4);
 }
 
 /** Share of the query's condition terms found in the title: how directly the paper is about the question. */
@@ -198,7 +203,7 @@ function reasonsFor(lane, features) {
     if (features.population_fit === 1) out.push('Matches the queried population');
     if (features.population_fit === 0) out.push('Studies a different population');
     if (features.jurisdiction_fit === 1) out.push('Matches the queried jurisdiction');
-    if (features.design === 1) out.push(lane === 'reviews' ? 'Systematic review and meta-analysis' : 'Randomised trial');
+    if (features.design === 1) out.push(lane === 'reviews' || lane === 'meta_analyses' ? 'Systematic review and meta-analysis' : 'Randomised trial');
     if (features.directness != null && features.directness >= 1) out.push('Title names the condition');
     return out.slice(0, 4);
 }
