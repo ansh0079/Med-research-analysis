@@ -71,11 +71,11 @@ describe('lane query construction', () => {
         expect(buildLaneQueries('  ', { env: on })).toEqual([]);
     });
 
-    test('lane retrieval is off unless SEARCH_LANE_RETRIEVAL=on', () => {
+    test('by default only the guideline lane gets its own query; off turns it off', () => {
         expect(laneRetrievalEnabled({ SEARCH_LANE_RETRIEVAL: 'off' })).toBe(false);
-        expect(laneRetrievalEnabled({})).toBe(false);
+        expect(laneRetrievalEnabled({})).toBe(true);
         expect(laneRetrievalEnabled({ SEARCH_LANE_RETRIEVAL: 'on' })).toBe(true);
-        expect(buildLaneQueries('aki', {})).toEqual([]);
+        expect(buildLaneQueries('aki', { env: {} }).map((q) => q.lane)).toEqual(['guidelines']);
         expect(buildLaneQueries('aki', { env: { SEARCH_LANE_RETRIEVAL: 'OFF' } })).toEqual([]);
     });
 

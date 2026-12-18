@@ -150,6 +150,8 @@ function queryAliasMatchScore(article, aliases = []) {
     return best;
 }
 
+const VETERINARY_TITLE = /\b(cats?|dogs?|canines?|felines?|equines?|horses?|veterinar\w*|bovine|cattle|livestock|companion animals?)\b/i;
+
 function isOffTopic(article, query, options = {}) {
     const q = String(query || '').toLowerCase();
     const queryMeshTerms = Array.isArray(options.queryMeshTerms) ? options.queryMeshTerms : [];
@@ -160,6 +162,8 @@ function isOffTopic(article, query, options = {}) {
     const searchText = `${title} ${abstract}`;
 
     if (isCompetingAbbreviationSense(article, query)) return true;
+    // Guideline-type searches pull in veterinary guidelines (diabetes in cats, CKD in dogs).
+    if (VETERINARY_TITLE.test(title) && !VETERINARY_TITLE.test(q)) return true;
 
     const conditionTerms = originalConditionTerms(query);
     const weakAnchors = originalWeakAnchorTerms(query);

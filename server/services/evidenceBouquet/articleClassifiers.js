@@ -34,11 +34,24 @@ function getYear(article) {
     return article.year ?? (article.pubdate ? parseInt(article.pubdate.slice(0, 4), 10) : null) ?? 0;
 }
 
+// A guideline is a document that issues recommendations. Papers about guidelines (adherence,
+// performance, commentary, summaries) and opinion pieces that merely mention consensus are not.
+const GUIDELINE_PUBTYPE = /^(practice guideline|guideline|consensus development conference(, nih)?)$/;
+const NOT_A_GUIDELINE_PUBTYPE = /^(editorial|comment|letter|news|published erratum|retracted publication|case reports?)$/;
+const GUIDELINE_TITLE = /\b(guidelines?|practice parameters?|practice bulletin)\b/i;
+const CONSENSUS_TITLE = /\b(consensus (statement|report|document|recommendations?|guidelines?|conference|definitions? (of|for))|scientific statement|position (statement|paper))\b/i;
+const NOT_A_GUIDELINE_TITLE = /\?|\b(need of the hour|controvers\w*|commentary|perspectives?|editorial|adherence|compliance|implementation|implementing|performance|validation|survey|audit|awareness|knowledge|guideline-(concordant|directed|based|recommended)|according to (the )?guidelines?|beyond (the )?guidelines?|what'?s new|at-a-glance|at a glance|summary of|comparison of|critical appraisal|appraisal of)\b/i;
+
 function isGuideline(article) {
-    const pubtypes = (article.pubtype || []).map((p) => String(p).toLowerCase());
-    if (pubtypes.some((p) => p.includes('guideline') || p.includes('consensus') || p.includes('practice guideline'))) return true;
-    const title = String(article.title || '').toLowerCase();
-    return /\bguidelines?\b|\bconsensus\b|\brecommendations?\b/.test(title);
+    const pubtypes = (article.pubtype || []).map((p) => String(p).toLowerCase().trim());
+    if (pubtypes.some((p) => NOT_A_GUIDELINE_PUBTYPE.test(p))) return false;
+    const title = String(article.title || '');
+    if (NOT_A_GUIDELINE_TITLE.test(title)) return false;
+    if (pubtypes.some((p) => GUIDELINE_PUBTYPE.test(p))) return true;
+    if (GUIDELINE_TITLE.test(title) || CONSENSUS_TITLE.test(title)) return true;
+    // A named consensus ("the Kyoto Consensus") or recommendations from a recognised body.
+    if (/\bConsensus\b/.test(title)) return true;
+    return /\b(consensus|recommendations)\b/i.test(title) && AUTHORITATIVE_GUIDELINE_BODIES.test(title);
 }
 
 function guidelineAuthorityBonus(article) {

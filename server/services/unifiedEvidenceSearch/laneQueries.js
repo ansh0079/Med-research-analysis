@@ -8,7 +8,9 @@
  *
  * Skipped when the caller already constrains publication type: an explicit study-type
  * filter or 'strict' specificity already narrows every query to those types.
- * `SEARCH_LANE_RETRIEVAL=on` enables the extra provider calls (off by default).
+ * `SEARCH_LANE_RETRIEVAL` picks the lanes: 'guidelines' (default: one extra call, so the
+ * current edition of a guideline is a candidate even when the broad query misses it),
+ * 'on' (all three lanes) or 'off'.
  */
 
 const { appendPubMedPublicationFilters } = require('./pubmedFilters');
@@ -21,10 +23,13 @@ const LANE_PUBLICATION_TYPES = Object.freeze({
 
 const MAX_LANE_RESULTS = 8;
 
+function laneRetrievalMode(env = process.env) {
+    const mode = String(env.SEARCH_LANE_RETRIEVAL || 'guidelines').toLowerCase();
+    return mode === 'on' || mode === 'off' ? mode : 'guidelines';
+}
+
 function laneRetrievalEnabled(env = process.env) {
-    // Default off: three extra PubMed esearch calls per search. Production
-    // throttling is documented; enable with SEARCH_LANE_RETRIEVAL=on and compare.
-    return String(env.SEARCH_LANE_RETRIEVAL || 'off').toLowerCase() === 'on';
+    return laneRetrievalMode(env) !== 'off';
 }
 
 function laneResultLimit(safeLimit) {
@@ -38,7 +43,10 @@ function buildLaneQueries(baseQuery, { specificity = 'moderate', parsedStudyType
     if (!String(baseQuery || '').trim()) return [];
     if (specificity === 'strict') return [];
     if (Array.isArray(parsedStudyTypes) && parsedStudyTypes.length > 0) return [];
-    return Object.entries(LANE_PUBLICATION_TYPES).map(([lane, types]) => ({
+    const lanes = laneRetrievalMode(env) === 'on'
+        ? Object.entries(LANE_PUBLICATION_TYPES)
+        : [['guidelines', LANE_PUBLICATION_TYPES.guidelines]];
+    return lanes.map(([lane, types]) => ({
         lane,
         query: appendPubMedPublicationFilters(baseQuery, 'moderate', types, parsedYearFilters),
     }));
@@ -48,6 +56,7 @@ module.exports = {
     LANE_PUBLICATION_TYPES,
     MAX_LANE_RESULTS,
     laneRetrievalEnabled,
+    laneRetrievalMode,
     laneResultLimit,
     buildLaneQueries,
 };
