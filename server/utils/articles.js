@@ -169,8 +169,17 @@ function computeImpactScore(article) {
     return { score: Math.round(score * 10) / 10, level, factors, citations };
 }
 
-function sanitizeArticleOutput(article) {
-    if (!article || typeof article !== 'object') return article;
+/** Stored rows can carry pubdate as a number or a Date; everything downstream treats it as text. */
+function pubdateText(value) {
+    if (value === null || value === undefined || typeof value === 'string') return value;
+    if (value instanceof Date) return Number.isNaN(value.getTime()) ? '' : value.toISOString().slice(0, 10);
+    return String(value);
+}
+
+function sanitizeArticleOutput(rawArticle) {
+    if (!rawArticle || typeof rawArticle !== 'object') return rawArticle;
+    // One badly typed stored row must not fail the whole search.
+    const article = { ...rawArticle, pubdate: pubdateText(rawArticle.pubdate) };
     const quality = computeQualityScore(article);
     const ebmScore = article._ebmScore ?? getEbmScore(article);
     // Plain text out: the client renders these as React text, which escapes them. HTML-escaping

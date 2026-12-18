@@ -22,6 +22,18 @@ describe('guideline label', () => {
         expect(g('Controversies in acute kidney injury: conclusions from a KDIGO Conference', ['Consensus Development Conference'])).toBe(false);
         expect(g('Sepsis guidelines', ['Comment'])).toBe(false);
         expect(g('Severe sepsis and septic shock.', ['Review'])).toBe(false);
+        expect(g('Corrigendum to: 2021 ESC Guidelines for the diagnosis and treatment of heart failure')).toBe(false);
+        expect(g('Clinical practice guideline on correction of hyponatraemia')).toBe(true);
+    });
+});
+
+describe('stored rows with a non-text date', () => {
+    const { sanitizeArticleOutput } = require('../../server/utils/articles');
+
+    test('do not crash the search', () => {
+        expect(sanitizeArticleOutput({ title: 'RA', pubdate: 2021 }).pubdate).toBe('2021');
+        expect(sanitizeArticleOutput({ title: 'RA', pubdate: new Date('2020-05-01T00:00:00Z') }).pubdate).toBe('2020-05-01');
+        expect(sanitizeArticleOutput({ title: 'RA' }).pubdate).toBeUndefined();
     });
 });
 

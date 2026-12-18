@@ -385,7 +385,7 @@ function evaluateHeldout(options = {}) {
         providerConfig: { mode: 'frozen_candidates', providersCalled: [] },
         laneRanking: laneRanking || String(process.env.LANE_RANKING || 'v1'),
         flags: {
-            laneRetrieval: String(process.env.SEARCH_LANE_RETRIEVAL || 'off'),
+            laneRetrieval: require('./unifiedEvidenceSearch/laneQueries').laneRetrievalMode(),
             lineageEnforcement: String(process.env.EVIDENCE_LINEAGE_ENFORCEMENT || 'enforce'),
         },
     };

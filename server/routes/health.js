@@ -103,7 +103,7 @@ function registerHealthRoutes(app, { serverConfig, clientConfig, cache, db, metr
                 policy: {
                     provenanceEnforcement: lineageEnforcementMode(),
                     laneRanking: String(process.env.LANE_RANKING || 'v1').toLowerCase(),
-                    laneRetrieval: String(process.env.SEARCH_LANE_RETRIEVAL || 'off').toLowerCase(),
+                    laneRetrieval: require('../services/unifiedEvidenceSearch/laneQueries').laneRetrievalMode(),
                     retentionDeleting: String(process.env.RETENTION_ENABLED || 'false').toLowerCase() === 'true',
                     schedulersPaused: [...require('../services/ops/schedulerPause').pausedSchedulers()],
                     picoRerankMode: String(process.env.SEARCH_PICO_RERANK_MODE || 'specific').toLowerCase(),
