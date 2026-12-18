@@ -125,7 +125,7 @@ function policyVersions(queryRepresentation, env = process.env) {
         queryRepresentation: queryRepresentation?.version ?? null,
         gitSha: env.GIT_SHA || null,
         flags: {
-            laneRetrieval: String(env.SEARCH_LANE_RETRIEVAL || 'off').toLowerCase(),
+            laneRetrieval: require('../unifiedEvidenceSearch/laneQueries').laneRetrievalMode(env),
             entailmentMode: String(env.POLICY_ENTAILMENT_MODE || 'shadow').toLowerCase(),
             lineageEnforcement: String(env.EVIDENCE_LINEAGE_ENFORCEMENT || 'enforce').toLowerCase(),
         },

@@ -15,7 +15,7 @@ jest.mock('../../server/services/externalApiProxy', () => ({
 }));
 
 const { fetchUnifiedEvidence } = require('../../server/services/unifiedEvidenceSearch/fetchOrchestrator');
-const { buildLaneQueries, laneResultLimit, laneRetrievalEnabled } = require('../../server/services/unifiedEvidenceSearch/laneQueries');
+const { buildLaneQueries, laneResultLimit, laneRetrievalEnabled, laneRetrievalMode } = require('../../server/services/unifiedEvidenceSearch/laneQueries');
 
 const paper = (pmid, title) => ({ uid: `pubmed-${pmid}`, pmid, title, abstract: `${title} abstract`, year: 2021, source: 'pubmed' });
 const BROAD = [paper('1', 'Acute kidney injury cohort study'), paper('2', 'Acute kidney injury biomarkers')];
@@ -74,6 +74,7 @@ describe('lane query construction', () => {
     test('by default only the guideline lane gets its own query; off turns it off', () => {
         expect(laneRetrievalEnabled({ SEARCH_LANE_RETRIEVAL: 'off' })).toBe(false);
         expect(laneRetrievalEnabled({})).toBe(true);
+        expect(laneRetrievalMode({ SEARCH_LANE_RETRIEVAL: '' })).toBe('guidelines');
         expect(laneRetrievalEnabled({ SEARCH_LANE_RETRIEVAL: 'on' })).toBe(true);
         expect(buildLaneQueries('aki', { env: {} }).map((q) => q.lane)).toEqual(['guidelines']);
         expect(buildLaneQueries('aki', { env: { SEARCH_LANE_RETRIEVAL: 'OFF' } })).toEqual([]);
