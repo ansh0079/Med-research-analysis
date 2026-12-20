@@ -153,7 +153,43 @@ function detectPlateauAndSuggestLevelUp({
     return { plateauDetected: false, suggestedMode: null, reason: 'accuracy_outside_plateau_range' };
 }
 
+/** Answers more than this far apart belong to different sittings. */
+const SESSION_GAP_MS = 30 * 60 * 1000;
+
+function attemptTime(row) {
+    const value = row?.created_at;
+    if (value instanceof Date) return value.getTime();
+    // Postgres may write the zone as +00, which Date.parse rejects.
+    const text = String(value || '').replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00');
+    // SQLite's CURRENT_TIMESTAMP is UTC but carries no zone.
+    return Date.parse(/(?:Z|[+-]\d\d:?\d\d)$/.test(text) ? text : `${text}Z`);
+}
+
+/**
+ * Count the sittings in a topic's attempts and score the most recent ones. Attempts may arrive in any order.
+ * @returns {{sessionCount: number, recentAccuracy: number}} accuracy is a percentage over the newest `recent` sittings
+ */
+function summariseRecentSessions(attempts = [], { recent = 3 } = {}) {
+    const rows = (Array.isArray(attempts) ? attempts : [])
+        .map((row) => ({ row, at: attemptTime(row) }))
+        .sort((a, b) => (b.at || 0) - (a.at || 0));
+    const sessions = [];
+    let previous = null;
+    for (const { row, at } of rows) {
+        if (previous === null || Math.abs(previous - at) > SESSION_GAP_MS) sessions.push([]);
+        sessions[sessions.length - 1].push(row);
+        previous = at;
+    }
+    const answers = sessions.slice(0, recent).flat();
+    const correct = answers.filter((row) => Number(row.is_correct) === 1).length;
+    return {
+        sessionCount: sessions.length,
+        recentAccuracy: answers.length ? Math.round((correct / answers.length) * 100) : 0,
+    };
+}
+
 module.exports = {
+    summariseRecentSessions,
     DIFFICULTY_LEVELS,
     sessionScorePct,
     blendScore,
