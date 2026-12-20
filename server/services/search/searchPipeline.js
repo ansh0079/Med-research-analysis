@@ -28,6 +28,7 @@ const {
 } = require('../searchLearningService');
 const { annotateArticlesWithRankingTraces } = require('../searchRankingTrace');
 const { prioritizeTitleAnchoredResults } = require('../evidenceBouquet/queryRelevance');
+const { linkedArticlesForQuery, mergeLinkedArticles } = require('./topicLinkResults');
 const { withSpan, annotateActiveSpan } = require('../../utils/tracing');
 const {
     evaluateEligibility,
@@ -746,6 +747,17 @@ async function fetchSharedSearchEvidence({
         // condition (etiology-list mentions) sit below those whose titles do.
         articles = prioritizeTitleAnchoredResults(articles, query);
         articles = articles.slice(0, safeLimit);
+        // The library's confirmed documents for this topic go first. Added after ranking so later filters cannot drop
+        // them; the reader's study-type filter still applies.
+        const linked = filterByStudyType(
+            (await linkedArticlesForQuery(db, query)).map(sanitizeArticleOutput),
+            parsedStudyTypes,
+            { trustPubmedQueryFilter: false },
+        ).filter((article) => !parsedYearFilters?.length || yearInFilters(article, parsedYearFilters));
+        if (linked.length) {
+            articles = mergeLinkedArticles(articles, linked, { limit: safeLimit });
+            telemetry.topicLinks = { used: true, documents: linked.length };
+        }
         timings.rankMs = Date.now() - rankStarted;
         _trace('afterRerank', articles);
 
