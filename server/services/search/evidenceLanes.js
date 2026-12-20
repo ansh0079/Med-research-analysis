@@ -325,7 +325,8 @@ function rankArticlesWithinLanes(articles = [], { intent = 'general', laneRankin
         const ranked = groups[key]
             .map((article) => ({ article, score: scoreArticleInLane(article, key) }))
             // Newest first inside a group; the lane score only separates papers from the same year.
-            .sort((a, b) => publicationYear(b.article) - publicationYear(a.article)
+            .sort((a, b) => Number(Boolean(b.article._topicLinkMatch)) - Number(Boolean(a.article._topicLinkMatch))
+                || publicationYear(b.article) - publicationYear(a.article)
                 || b.score - a.score
                 || (Number(a.article._evidenceRank) || 9999) - (Number(b.article._evidenceRank) || 9999))
             .map(({ article, score }) => ({ ...article, _laneScore: score }));
