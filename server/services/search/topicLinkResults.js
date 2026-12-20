@@ -30,16 +30,131 @@ const PUBTYPES = Object.freeze({
     review: ['Review'],
 });
 
-/** Keys for the topic a query names: the exact name, or a curriculum topic whose heading before ':' is the query. */
-async function topicKeysForQuery(db, query) {
-    const name = String(query || '').trim();
-    if (!name || name.length > 200) return [];
-    const keys = await topicKeysForName(db, name);
+/**
+ * Common clinical short forms -> canonical topic phrases.
+ * Kept explicit so single generic words ("liver") never widen into unrelated topics.
+ */
+const SHORT_FORM_TOPIC_ALIASES = Object.freeze({
+    aclf: ['acute-on-chronic liver failure'],
+    acs: ['acute coronary syndrome', 'acs management'],
+    af: ['atrial fibrillation'],
+    afib: ['atrial fibrillation'],
+    aki: ['acute kidney injury'],
+    ards: ['acute respiratory distress syndrome'],
+    cap: ['community-acquired pneumonia'],
+    cied: ['cardiac implantable electronic device', 'cardiac device safety'],
+    ckd: ['chronic kidney disease'],
+    copd: ['chronic obstructive pulmonary disease'],
+    dka: ['diabetic ketoacidosis'],
+    dvt: ['deep vein thrombosis'],
+    egpa: ['eosinophilic granulomatosis with polyangiitis'],
+    gerd: ['gastro-oesophageal reflux disease', 'gastroesophageal reflux disease'],
+    gord: ['gastro-oesophageal reflux disease', 'gastroesophageal reflux disease'],
+    hf: ['heart failure'],
+    hfpef: ['heart failure with preserved ejection fraction', 'heart failure'],
+    hfref: ['heart failure with reduced ejection fraction', 'heart failure'],
+    hhs: ['hyperosmolar hyperglycaemic state', 'hyperosmolar hyperglycemic state'],
+    ibd: ['inflammatory bowel disease'],
+    lgib: ['lower gastrointestinal bleeding'],
+    masld: ['metabolic dysfunction-associated steatotic liver disease', 'masld'],
+    nafld: ['non-alcoholic fatty liver disease', 'masld'],
+    nstemi: ['non-st-elevation myocardial infarction', 'nstemi'],
+    pe: ['pulmonary embolism'],
+    pji: ['prosthetic joint infection'],
+    ra: ['rheumatoid arthritis'],
+    sah: ['aneurysmal subarachnoid hemorrhage', 'subarachnoid haemorrhage'],
+    sle: ['systemic lupus erythematosus'],
+    stemi: ['st-elevation myocardial infarction', 'stemi'],
+    svt: ['supraventricular tachycardia'],
+    tia: ['transient ischaemic attack', 'transient ischemic attack'],
+    ugib: ['upper gastrointestinal bleeding'],
+    uti: ['urinary tract infection'],
+    vte: ['venous thromboembolism'],
+});
+
+const UK_US_SPELLING_PAIRS = Object.freeze([
+    ['hyperglycaemic', 'hyperglycemic'],
+    ['dyslipidaemia', 'dyslipidemia'],
+    ['ischaemic', 'ischemic'],
+    ['haemorrhage', 'hemorrhage'],
+    ['haemochromatosis', 'hemochromatosis'],
+    ['haemolytic', 'hemolytic'],
+    ['oesophageal', 'esophageal'],
+    ['diarrhoea', 'diarrhea'],
+    ['anaemia', 'anemia'],
+    ['leukaemia', 'leukemia'],
+    ['paediatric', 'pediatric'],
+    ['oedema', 'edema'],
+]);
+
+const FREE_TEXT_NOISE_RE = /\b(19\d\d|20[0-3]\d|esc|aha|acc|ada|easl|kdigo|nice|bts|ers|eular|aasld|idsa|escmid|focused|update|guideline|guidelines|consensus|recommendations|management|treatment)\b/gi;
+
+function spellingVariants(text) {
+    const lower = String(text || '').toLowerCase();
+    const out = new Set([lower]);
+    for (const [uk, us] of UK_US_SPELLING_PAIRS) {
+        if (lower.includes(uk)) out.add(lower.replaceAll(uk, us));
+        if (lower.includes(us)) out.add(lower.replaceAll(us, uk));
+    }
+    return [...out];
+}
+
+function expandCandidateTopicNames(query) {
+    const raw = String(query || '').trim();
+    if (!raw || raw.length > 200) return [];
+    const candidates = new Set();
+    const addWithSpellings = (term) => {
+        for (const variant of spellingVariants(term)) {
+            if (variant) candidates.add(variant);
+        }
+    };
+    addWithSpellings(raw);
+
+    const lower = raw.toLowerCase();
+    if (SHORT_FORM_TOPIC_ALIASES[lower]) {
+        for (const expanded of SHORT_FORM_TOPIC_ALIASES[lower]) addWithSpellings(expanded);
+    }
+
+    // Free-text queries like "DKA ADA 2024" or "heart failure ESC 2023": strip guideline-body/year qualifiers.
+    const stripped = lower.replace(FREE_TEXT_NOISE_RE, ' ').replace(/\s+/g, ' ').trim();
+    if (stripped && stripped !== lower && stripped.length >= 2) {
+        addWithSpellings(stripped);
+        if (SHORT_FORM_TOPIC_ALIASES[stripped]) {
+            for (const expanded of SHORT_FORM_TOPIC_ALIASES[stripped]) addWithSpellings(expanded);
+        }
+    }
+    return [...candidates];
+}
+
+async function lookupKeysForCandidate(db, candidate) {
+    const escaped = candidate.toLowerCase().replace(/[!%_]/g, '!$&');
+    const keys = await topicKeysForName(db, candidate);
     const headed = await db.all(
         "SELECT id FROM curriculum_topics WHERE lower(display_name) LIKE ? ESCAPE '!'",
-        [`${name.toLowerCase().replace(/[!%_]/g, '!$&')}:%`],
+        [`${escaped}:%`],
     );
-    return [...new Set([...keys, ...headed.map((row) => String(row.id))])];
+    const out = [...keys, ...headed.map((row) => String(row.id))];
+    // Short-form acronyms (2-10 chars) can also sit at the end of a heading: "... DKA: ..." or "... (ACLF)".
+    if (/^[a-z0-9-]{2,10}$/i.test(candidate)) {
+        const acronymMatches = await db.all(
+            "SELECT id FROM curriculum_topics WHERE lower(display_name) LIKE ? ESCAPE '!' OR lower(display_name) LIKE ? ESCAPE '!'",
+            [`% ${escaped}:%`, `%(${escaped})%`],
+        );
+        for (const row of acronymMatches) out.push(String(row.id));
+    }
+    return out;
+}
+
+/** Keys for the topic a query names: exact, heading-before-colon, short-form expansion, or stripped free text. */
+async function topicKeysForQuery(db, query) {
+    const candidates = expandCandidateTopicNames(query);
+    if (!candidates.length) return [];
+    const allKeys = new Set();
+    for (const candidate of candidates) {
+        const keys = await lookupKeysForCandidate(db, candidate);
+        for (const k of keys) allKeys.add(k);
+    }
+    return [...allKeys];
 }
 
 function toArticle(row, kind) {
