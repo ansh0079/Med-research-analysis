@@ -69,4 +69,42 @@ describe('topicLinkResults', () => {
         expect(out.map((a) => a.uid)).toEqual(['a', 'x', 'b', 'c']);
         expect(out[0]).toMatchObject({ abstract: 'text', _topicLinkMatch: true });
     });
+
+    test('short forms and free-text guideline queries resolve to confirmed topic documents', async () => {
+        const sqlite = new Sqlite(':memory:');
+        sqlite.exec(`CREATE TABLE curriculum_topics (id TEXT PRIMARY KEY, display_name TEXT);
+            CREATE TABLE topic_documents (id INTEGER PRIMARY KEY AUTOINCREMENT, topic_id TEXT, guideline_document_id INTEGER, review_state TEXT);
+            CREATE TABLE guideline_documents (id INTEGER PRIMARY KEY, pmid TEXT, doi TEXT, title TEXT, source_year INTEGER,
+                source_url TEXT, source_body TEXT, evidence_tier TEXT)`);
+        sqlite.prepare('INSERT INTO curriculum_topics VALUES (?, ?)').run('t-dka', 'Diabetic ketoacidosis DKA: fluid protocols, insulin infusion, potassium replacement');
+        sqlite.prepare('INSERT INTO curriculum_topics VALUES (?, ?)').run('t-aclf', 'Acute-on-chronic liver failure (ACLF)');
+        sqlite.prepare('INSERT INTO curriculum_topics VALUES (?, ?)').run('t-hf', 'Heart failure');
+        const doc = sqlite.prepare('INSERT INTO guideline_documents (id, pmid, title, source_year, evidence_tier) VALUES (?, ?, ?, ?, ?)');
+        const link = sqlite.prepare('INSERT INTO topic_documents (topic_id, guideline_document_id, review_state) VALUES (?, ?, ?)');
+        doc.run(7478, '38907161', 'Hyperglycemic crises in adults: A look at the 2024 consensus report.', 2025, 'guideline');
+        link.run('t-dka', 7478, 'confirmed');
+        doc.run(1315, '37364791', 'EASL Clinical Practice Guidelines on acute-on-chronic liver failure.', 2023, 'guideline');
+        link.run('t-aclf', 1315, 'confirmed');
+        doc.run(2719, '39000001', '2026 ESC Guidelines for the management of heart failure.', 2026, 'guideline');
+        link.run('t-hf', 2719, 'confirmed');
+        const db = {
+            normalizeTopic: (s) => s.toLowerCase(),
+            async all(sql, p = []) { return sqlite.prepare(sql).all(...p); },
+        };
+        try {
+            const dkaOut = await linkedArticlesForQuery(db, 'DKA');
+            expect(dkaOut.map((a) => a.title)).toContain('Hyperglycemic crises in adults: A look at the 2024 consensus report.');
+
+            const dkaFreeText = await linkedArticlesForQuery(db, 'DKA ADA 2024');
+            expect(dkaFreeText.map((a) => a.title)).toContain('Hyperglycemic crises in adults: A look at the 2024 consensus report.');
+
+            const aclfOut = await linkedArticlesForQuery(db, 'ACLF');
+            expect(aclfOut.map((a) => a.title)).toContain('EASL Clinical Practice Guidelines on acute-on-chronic liver failure.');
+
+            const hfOut = await linkedArticlesForQuery(db, 'heart failure ESC 2023');
+            expect(hfOut.map((a) => a.title)).toContain('2026 ESC Guidelines for the management of heart failure.');
+        } finally {
+            sqlite.close();
+        }
+    });
 });

@@ -527,6 +527,40 @@
       "pmids": [
         "22890468"
       ]
+    },
+    {
+      "all": [
+        "\\baclf\\b|\\bacute[- ]on[- ]chronic liver failure\\b"
+      ],
+      "aliases": [
+        "acute-on-chronic liver failure",
+        "EASL",
+        "ACLF"
+      ],
+      "pmids": []
+    },
+    {
+      "all": [
+        "\\bdka\\b|\\bdiabetic ketoacidosis\\b|\\bhyperglyc(?:a|ae)mic crises\\b"
+      ],
+      "aliases": [
+        "diabetic ketoacidosis",
+        "hyperglycemic crises",
+        "ADA",
+        "DKA"
+      ],
+      "pmids": []
+    },
+    {
+      "all": [
+        "\\bheart failure\\b|\\bhfref\\b|\\bhfpef\\b"
+      ],
+      "aliases": [
+        "ESC",
+        "focused update",
+        "heart failure"
+      ],
+      "pmids": []
     }
   ]
 }
