@@ -1,6 +1,7 @@
 const logger = require('../../config/logger');
 const spacedRep = require('../../services/spacedRepService');
-const { applyEffectiveDifficultyCalibration, sessionScorePct, detectPlateauAndSuggestLevelUp } = require('../../services/learningDifficultyService');
+const { reviewCardNodeId } = require('../../services/learning/reviewCardId');
+const { applyEffectiveDifficultyCalibration, sessionScorePct, detectPlateauAndSuggestLevelUp, summariseRecentSessions } = require('../../services/learningDifficultyService');
 const { inferMisconceptionCategory } = require('../../services/misconceptionCategoryService');
 const {
     recordMasterySnapshot,
@@ -238,12 +239,15 @@ function registerQuizRoutes(app, deps) {
                         outlineNodeId: attempt.outlineNodeId || null,
                     },
                 });
-                if (attempt.outlineNodeId) {
+                // One review card per question. Scheduling both the outline node and the claim made
+                // every curated question come due twice.
+                const cardNodeId = reviewCardNodeId(attempt);
+                if (cardNodeId) {
                     spacedRep.updateCard(db, {
                         userId,
                         topic,
                         normalizedTopic,
-                        outlineNodeId: attempt.outlineNodeId,
+                        outlineNodeId: cardNodeId,
                         outlineLabel: attempt.outlineLabel ?? attempt.questionText?.slice(0, 120) ?? null,
                         isCorrect: Boolean(attempt.isCorrect),
                         timeMs: attempt.timeMs ?? null,
@@ -264,15 +268,6 @@ function registerQuizRoutes(app, deps) {
                             promptVariant: attempt.promptVariant || null,
                         },
                     });
-                    spacedRep.updateCard(db, {
-                        userId,
-                        topic,
-                        normalizedTopic,
-                        outlineNodeId: `claim:${attempt.claimKey}`,
-                        outlineLabel: attempt.outlineLabel ?? attempt.questionText?.slice(0, 120) ?? null,
-                        isCorrect: Boolean(attempt.isCorrect),
-                        timeMs: attempt.timeMs ?? null,
-                    }).catch((err) => { logger.warn({ err }, 'updateCard failed'); return null; });
                 }
                 // Track personal misconceptions for wrong answers tied to claims
                 if (!attempt.isCorrect && attempt.claimKey && db.upsertUserClaimMisconception) {
@@ -390,11 +385,9 @@ function registerQuizRoutes(app, deps) {
             }
 
             // ── Phase 3: Detect plateau and suggest level-up ────────────────────
-            const recentStats = stats.slice(-3);
-            const recentCorrect = recentStats.filter((s) => s.is_correct === 1).length;
-            const recentAccuracy = recentStats.length > 0 ? Math.round((recentCorrect / recentStats.length) * 100) : 0;
+            const { sessionCount, recentAccuracy } = summariseRecentSessions(stats);
             const plateauCheck = detectPlateauAndSuggestLevelUp({
-                sessionCount: stats.length,
+                sessionCount,
                 recentAccuracy,
                 currentLearningMode: profile?.trainingStage || 'student',
                 difficultyRecentlyChanged: Boolean(difficultyCalibration?.changed),
