@@ -11,11 +11,24 @@ const ROLLUP_EVENT_TYPES = new Set([
     'claim_gap',
 ]);
 
+/** A topic becomes weak after this many wrong quiz answers in the window; one slip is not a pattern. */
+const QUIZ_MISSES_FOR_WEAK_TOPIC = 2;
+
 function collectWeakTopicLabels(events = [], { days = 30 } = {}) {
     const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
     const topics = new Set();
+    const quizMisses = new Map();
 
     for (const event of Array.isArray(events) ? events : []) {
+        if (event.eventType === 'mcq_answered') {
+            const answeredAt = event.occurredAt ? new Date(event.occurredAt).getTime() : 0;
+            const label = String(event.topic || '').trim().slice(0, 120);
+            const missed = event.payload && typeof event.payload === 'object' && event.payload.isCorrect === false;
+            if (missed && label.length >= 2 && !(answeredAt && answeredAt < cutoff)) {
+                quizMisses.set(label, (quizMisses.get(label) || 0) + 1);
+            }
+            continue;
+        }
         if (!ROLLUP_EVENT_TYPES.has(event.eventType)) continue;
         const t = event.occurredAt ? new Date(event.occurredAt).getTime() : 0;
         if (t && t < cutoff) continue;
@@ -50,6 +63,9 @@ function collectWeakTopicLabels(events = [], { days = 30 } = {}) {
         }
     }
 
+    for (const [label, misses] of quizMisses) {
+        if (misses >= QUIZ_MISSES_FOR_WEAK_TOPIC) topics.add(label);
+    }
     return [...topics];
 }
 

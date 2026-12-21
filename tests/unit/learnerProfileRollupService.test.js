@@ -30,6 +30,19 @@ describe('learnerProfileRollupService', () => {
         expect(topics).toEqual(expect.arrayContaining(['Heart failure', 'Diabetes', 'Sepsis']));
     });
 
+    test('repeated wrong quiz answers make a topic weak; one slip, right answers and old misses do not', () => {
+        const now = new Date().toISOString();
+        const old = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+        const answer = (topic, isCorrect, occurredAt = now) => ({ eventType: 'mcq_answered', topic, occurredAt, payload: { isCorrect } });
+        const topics = collectWeakTopicLabels([
+            answer('Asthma', false), answer('Asthma', false), answer('Asthma', true),
+            answer('Gout', false), answer('Gout', true),
+            answer('Sepsis', true), answer('Sepsis', true),
+            answer('Anaemia', false, old), answer('Anaemia', false, old),
+        ], { days: 30 });
+        expect(topics).toEqual(['Asthma']);
+    });
+
     test('mergeWeakTopics dedupes and caps', () => {
         expect(mergeWeakTopics(['Heart failure', 'Diabetes'], ['Diabetes', 'Sepsis'], 2)).toEqual(['Heart failure', 'Diabetes']);
     });

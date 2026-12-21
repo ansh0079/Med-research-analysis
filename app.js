@@ -385,7 +385,8 @@ app.use(async (req, res, next) => {
     const existingSession = await cache.getSession(sessionId);
     if (!existingSession) {
         await cache.setSession(sessionId, { createdAt: new Date().toISOString() });
-        if (typeof db.createSession === 'function') {
+        // Monitor and bot requests carry no session of their own; storing one row each only grows the table.
+        if (typeof db.createSession === 'function' && !req.isSynthetic) {
             try { await db.createSession(sessionId); } catch (e) {
                 req.log?.warn?.({ err: e }, 'Failed to create DB session');
             }
