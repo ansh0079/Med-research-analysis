@@ -4,7 +4,11 @@ const { safeJsonParse } = require('../lib/helpers');
 const { expandNormalizedTopicKeys, resolveCanonicalNormalized } = require('../../server/utils/topicSynonyms');
 const { applyWritePolicy } = require('../../server/services/policy/writePolicyEngine');
 const { normalizeTopic: normalizeTopicKey } = require('../../server/utils/topicKey');
-const { buildTopicKnowledgeAliasesJson: buildClinicalAliasesJson } = require('../../server/utils/topicClinicalAliases');
+const {
+    buildTopicKnowledgeAliasesJson: buildClinicalAliasesJson,
+    isVagueName,
+    isSafePrefixMatch,
+} = require('../../server/utils/topicClinicalAliases');
 
 module.exports = (Sup) => class extends Sup {
 
@@ -128,14 +132,20 @@ module.exports = (Sup) => class extends Sup {
         const aliasRow = await this._getTopicKnowledgeRowByAliases(keys);
         if (aliasRow) return this.mapTopicKnowledgeRow(aliasRow);
 
-        // Fallback: prefix match on normalized_topic (e.g. "myasthenia gravis" -> "myasthenia gravis targeted immunotherapy")
-        const prefixRow = await this.kysely
-            .selectFrom('topic_knowledge')
-            .selectAll()
-            .where('normalized_topic', 'like', `${normalizedInput}%`)
-            .orderBy('confidence', 'desc')
-            .executeTakeFirst();
-        if (prefixRow) return this.mapTopicKnowledgeRow(prefixRow);
+        // Fallback: a page whose name starts with the query as whole words
+        // (e.g. "myasthenia gravis" -> "myasthenia gravis targeted immunotherapy").
+        // Without the word boundary "ra" opened the Raynaud page.
+        if (normalizedInput.length >= 4 && !isVagueName(normalizedInput)) {
+            const candidates = await this.kysely
+                .selectFrom('topic_knowledge')
+                .selectAll()
+                .where('normalized_topic', 'like', `${normalizedInput} %`)
+                .orderBy('confidence', 'desc')
+                .limit(20)
+                .execute();
+            const prefixRow = candidates.find((c) => isSafePrefixMatch(normalizedInput, c.normalized_topic));
+            if (prefixRow) return this.mapTopicKnowledgeRow(prefixRow);
+        }
 
         return null;
     }

@@ -9,9 +9,9 @@ describe('topicClinicalAliases', () => {
 
         expect(aliases).toContain('amyotrophic lateral sclerosis');
         expect(aliases).toContain('als');
-        expect(aliases).toContain('el escorial criteria');
-        expect(aliases).toContain('riluzole');
-        expect(aliases).toContain('non-invasive ventilation');
+        expect(aliases).not.toContain('el escorial criteria');
+        expect(aliases).not.toContain('riluzole');
+        expect(aliases).not.toContain('non-invasive ventilation');
     });
 
     test('extracts acronym and condition without colons', () => {
@@ -20,7 +20,7 @@ describe('topicClinicalAliases', () => {
 
         expect(aliases).toContain('diabetic ketoacidosis');
         expect(aliases).toContain('dka');
-        expect(aliases).toContain('fluid protocols');
+        expect(aliases).not.toContain('fluid protocols');
     });
 
     test('extracts condition from treatment phrase without colon', () => {
@@ -36,6 +36,27 @@ describe('topicClinicalAliases', () => {
 
         expect(Array.isArray(parsed)).toBe(true);
         expect(parsed).toContain('bacterial meningitis');
-        expect(parsed).toContain('empirical antibiotics');
+        expect(parsed).not.toContain('empirical antibiotics');
+    });
+});
+
+describe('vague and fragment search names', () => {
+    const { extractClinicalAliasesList, isSafePrefixMatch } = require('../../server/utils/topicClinicalAliases');
+
+    test('a page does not claim a word cut out of its title', () => {
+        const aliases = extractClinicalAliasesList('Sedation in ICU');
+        expect(aliases).not.toContain('icu');
+    });
+
+    test('mentioning a condition does not give the page its synonyms', () => {
+        expect(extractClinicalAliasesList('Corticosteroids in sepsis')).not.toContain('septic shock');
+        expect(extractClinicalAliasesList('Sepsis')).toContain('septic shock');
+    });
+
+    test('prefix match needs a whole word, a specific query and no narrower context', () => {
+        expect(isSafePrefixMatch('ra', 'raynaud s phenomenon')).toBe(false);
+        expect(isSafePrefixMatch('diagnosis', 'diagnosis and management of alcoholic hepatitis')).toBe(false);
+        expect(isSafePrefixMatch('rheumatoid arthritis', 'rheumatoid arthritis in pregnancy')).toBe(false);
+        expect(isSafePrefixMatch('myasthenia gravis', 'myasthenia gravis targeted immunotherapy')).toBe(true);
     });
 });

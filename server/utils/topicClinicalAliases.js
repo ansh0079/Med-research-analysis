@@ -1,6 +1,6 @@
 'use strict';
 
-const { expandNormalizedTopicKeys, resolveCanonicalNormalized } = require('./topicSynonyms');
+const { expandNormalizedTopicKeys, isSynonymPhrase } = require('./topicSynonyms');
 const { normalizeTopic } = require('./topicKey');
 
 const CLINICAL_ANCHOR_TERMS = [
@@ -24,6 +24,31 @@ const QUALIFIERS = [
     'systemic therapy', 'adjuvant therapy', 'radiation therapy'
 ];
 
+/** Words too broad to identify one page: never stored as a search name or prefix-matched. */
+const VAGUE_NAMES = new Set([
+    ...QUALIFIERS,
+    'icu', 'the icu', 'intensive care', 'critical illness', 'emergency department', 'the ed',
+    'infection', 'infections', 'disease', 'disorder', 'syndrome', 'failure', 'cancer', 'injury', 'shock',
+    'pregnancy', 'children', 'adults', 'elderly', 'surgery', 'assessment', 'evaluation', 'investigation',
+    'follow up', 'surveillance', 'complications', 'risk factors', 'risk stratification', 'prognosis',
+    'overview', 'approach', 'acute', 'chronic', 'severe', 'diagnosis and management',
+]);
+
+function isVagueName(normalized) {
+    return VAGUE_NAMES.has(String(normalized || ''));
+}
+
+/** After "<query> ", these words mean the page covers a narrower situation than the one asked for. */
+const NARROWING_WORDS = new Set(['in', 'during', 'after', 'before', 'and', 'with', 'without', 'induced', 'related', 'associated']);
+
+/** True when a page whose name merely starts with the query is a reasonable stand-in for it. */
+function isSafePrefixMatch(query, pageName) {
+    const q = String(query || '');
+    const name = String(pageName || '');
+    if (q.length < 4 || isVagueName(q) || !name.startsWith(`${q} `)) return false;
+    return !NARROWING_WORDS.has(name.slice(q.length + 1).split(/[ -]/)[0]);
+}
+
 /**
  * Extract comprehensive, high-yield clinical search aliases from a topic title and optional knowledge payload.
  * Handles compound educational titles with colons, parenthetical acronyms, treatment suffixes, and synonym groups.
@@ -40,12 +65,12 @@ function extractClinicalAliasesList(displayTopic, knowledge = {}) {
     function addKey(text) {
         if (!text) return;
         const norm = normalizeTopic(text);
-        if (norm && norm.length >= 2 && norm.length <= 120) {
-            set.add(norm);
-            const canon = resolveCanonicalNormalized(text, normalizeTopic);
-            if (canon) set.add(canon);
-            expandNormalizedTopicKeys(norm, normalizeTopic).forEach((k) => set.add(k));
-        }
+        if (!norm || norm.length < 2 || norm.length > 120 || isVagueName(norm)) return;
+        set.add(norm);
+        // Synonyms only when the whole phrase is that condition. Expanding on a
+        // single word gave every "... in sepsis" page all of the sepsis names.
+        const synonyms = expandNormalizedTopicKeys(norm, normalizeTopic);
+        if (isSynonymPhrase(norm, normalizeTopic)) synonyms.forEach((k) => set.add(k));
     }
 
     // 1. Raw topic itself + canonical expansion
@@ -58,14 +83,6 @@ function extractClinicalAliasesList(displayTopic, knowledge = {}) {
         mainPart = parts[0].trim();
         addKey(mainPart);
 
-        const rest = raw.slice(raw.indexOf(':') + 1);
-        const subParts = rest.split(/[,;]/);
-        for (const sub of subParts) {
-            const s = sub.trim();
-            if (s.length >= 3 && s.length <= 60) {
-                addKey(s);
-            }
-        }
     }
 
     // 3. Parentheses extraction (e.g. "(ALS)", "(POTS)", "(IIH)", "(DLB)")
@@ -108,10 +125,6 @@ function extractClinicalAliasesList(displayTopic, knowledge = {}) {
             const prefix = mainPart.slice(0, endIdx).trim();
             if (prefix.length >= 4 && prefix.length < mainPart.length) {
                 addKey(prefix);
-                const remainder = mainPart.slice(endIdx).trim();
-                if (remainder.length >= 4) {
-                    addKey(remainder);
-                }
             }
         }
     }
@@ -129,18 +142,7 @@ function extractClinicalAliasesList(displayTopic, knowledge = {}) {
         }
     }
 
-    // 7. Conjunction splitting
-    for (const sep of [' for ', ' in ', ' with ', ' and ']) {
-        if (normRaw.includes(sep)) {
-            const parts = normRaw.split(sep);
-            for (const p of parts) {
-                const cleanP = p.trim();
-                if (cleanP.length >= 4 && cleanP.length <= 60) addKey(cleanP);
-            }
-        }
-    }
-
-    // 8. Explicit keywords or aliases from knowledge payload
+    // 7. Explicit keywords or aliases from knowledge payload
     const kw = knowledge && typeof knowledge === 'object' ? (knowledge.keywords || knowledge.aliases) : null;
     if (Array.isArray(kw)) {
         for (const item of kw) {
@@ -159,5 +161,7 @@ function buildTopicKnowledgeAliasesJson(displayTopic, knowledge = {}) {
 
 module.exports = {
     extractClinicalAliasesList,
-    buildTopicKnowledgeAliasesJson
+    buildTopicKnowledgeAliasesJson,
+    isVagueName,
+    isSafePrefixMatch
 };

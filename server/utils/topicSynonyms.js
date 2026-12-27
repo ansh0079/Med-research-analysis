@@ -95,6 +95,11 @@ function expandNormalizedTopicKeys(normalized, normalizeFn) {
     return [...out];
 }
 
+/** True when the whole phrase (not just one word of it) is a listed synonym. */
+function isSynonymPhrase(normalized, normalizeFn) {
+    return TOPIC_SYNONYM_GROUPS.some((group) => group.some((g) => normalizeFn(g) === normalized));
+}
+
 /**
  * Single stable key per synonym cluster: longest normalized phrase (descriptive anchor).
  * Used as topic_knowledge.canonical_normalized so "ARDS" and long-form queries share one row.
@@ -167,6 +172,7 @@ function resolveConditionGroupForTopic(rawTopic, normalizeFn) {
 module.exports = {
     TOPIC_SYNONYM_GROUPS,
     expandNormalizedTopicKeys,
+    isSynonymPhrase,
     resolveCanonicalNormalized,
     resolveConditionGroupForTopic,
 };
