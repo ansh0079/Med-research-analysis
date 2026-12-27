@@ -116,12 +116,18 @@ class JobQueue {
         if (this.bullEnabled && this.bullQueue) {
             const job = await this.bullQueue.add(jobType, { ...data, requestId: rid, traceCarrier }, {
                 priority: priority < 0 ? 10 + Math.abs(priority) : priority,
-                ...(jobId ? { jobId, removeOnComplete: true, removeOnFail: true } : {}),
+                // A waiter must be able to read the finished job: BullMQ 6 rejects with
+                // "Missing key" if it was removed first, so it is removed after the wait.
+                ...(jobId ? { jobId, removeOnComplete: wait ? { age: 60 } : true, removeOnFail: wait ? { age: 60 } : true } : {}),
             });
             logger.debug({ queue: this.name, label, jobId: job.id, requestId: rid }, 'BullMQ job enqueued');
             if (wait) {
                 const events = queueEvents.get(this.name);
-                return job.waitUntilFinished(events);
+                try {
+                    return await job.waitUntilFinished(events);
+                } finally {
+                    if (jobId) await job.remove().catch(() => {});
+                }
             }
             return job;
         }
