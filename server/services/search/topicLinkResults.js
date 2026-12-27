@@ -232,7 +232,10 @@ function mergeLinkedArticles(articles = [], linked = [], { limit = 20 } = {}) {
         ));
         if (!match) return doc;
         used.add(match);
-        return { ...match, _topicLinkMatch: true, _eligibilityRoute: 'topic_link' };
+        // A retrieved copy can arrive undated; keep the year the library holds so it still sorts by date.
+        const dated = Number(match.year) || /\b(19|20)\d\d\b/.test(String(match.pubdate || ''));
+        const year = !dated && doc.year ? { year: doc.year, pubdate: doc.pubdate } : {};
+        return { ...match, ...year, _topicLinkMatch: true, _eligibilityRoute: 'topic_link' };
     });
     // Live retrieval keeps at least half the page, so new papers are not crowded out by the library.
     const reserved = Math.min(front.length, Math.max(1, Math.floor(limit / 2)));

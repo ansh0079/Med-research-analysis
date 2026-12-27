@@ -70,6 +70,14 @@ describe('topicLinkResults', () => {
         expect(out[0]).toMatchObject({ abstract: 'text', _topicLinkMatch: true });
     });
 
+    test('an undated retrieved copy takes the library year, a dated one keeps its own', () => {
+        const linked = [{ uid: '1', pmid: '1', title: 'A', year: 2022, pubdate: '2022' }, { uid: '2', pmid: '2', title: 'B', year: 2020, pubdate: '2020' }];
+        const out = mergeLinkedArticles([{ uid: '1', pmid: '1', title: 'A', pubdate: '' }, { uid: '2', pmid: '2', title: 'B', pubdate: '2021 Mar' }], linked);
+        expect(out[0]).toMatchObject({ year: 2022, pubdate: '2022' });
+        expect(out[1].pubdate).toBe('2021 Mar');
+        expect(out[1].year).toBeUndefined();
+    });
+
     test('short forms and free-text guideline queries resolve to confirmed topic documents', async () => {
         const sqlite = new Sqlite(':memory:');
         sqlite.exec(`CREATE TABLE curriculum_topics (id TEXT PRIMARY KEY, display_name TEXT);
