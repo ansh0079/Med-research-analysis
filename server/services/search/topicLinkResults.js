@@ -1,15 +1,17 @@
 'use strict';
 
 /**
- * Put a topic's CONFIRMED library documents at the front of its search results.
+ * Put stored library documents at the front of search results: guidelines for the condition first.
  *
- * A search that names a topic exactly is answered first from the documents a reviewer (or the owner's rules) linked to
- * that topic, newest first, then from live retrieval. Unreviewed and rejected links are never used. It never throws: a
- * search without a library match behaves exactly as before.
+ * Stored guidelines whose title is about the searched condition come first (libraryGuidelineMatch). A search that names
+ * a topic exactly also gets the documents confirmed for that topic. Order: guidelines, meta-analyses, landmark trials,
+ * reviews; newest first within each. Unreviewed and rejected links are never used. It never throws: a search without a
+ * library match behaves exactly as before.
  */
 
 const { topicKeysForName } = require('../topicDocuments');
 const { matchesPopulationFilter } = require('../evidenceBouquet/queryRelevance');
+const { matchLibraryGuidelines, isSideSubject } = require('./libraryGuidelineMatch');
 
 /** How many documents of each kind a single search shows from the library. */
 const KIND_CAPS = Object.freeze({ guideline: 6, meta_analysis: 4, landmark_trial: 4, review: 4 });
@@ -185,20 +187,29 @@ async function linkedArticlesForQuery(db, query, { env = process.env } = {}) {
     if (String(env.TOPIC_LINK_SEARCH || '').toLowerCase() === 'false') return [];
     try {
         if (!db || typeof db.all !== 'function') return [];
+        const titleMatches = await matchLibraryGuidelines(db, query, {
+            shortForms: SHORT_FORM_TOPIC_ALIASES,
+            limit: KIND_CAPS.guideline,
+        });
         const keys = await topicKeysForQuery(db, query);
-        if (!keys.length) return [];
-        const rows = await db.all(
+        const linkedRows = keys.length ? await db.all(
             `SELECT g.id, g.pmid, g.doi, g.title, g.source_year, g.source_url, g.source_body, g.evidence_tier
              FROM topic_documents d
              JOIN guideline_documents g ON g.id = d.guideline_document_id
              WHERE d.topic_id IN (${keys.map(() => '?').join(', ')}) AND d.review_state = 'confirmed'`,
             keys,
-        );
+        ) : [];
+
+        // Title matches keep their own order. Linked documents follow, side subjects (lung disease in an arthritis
+        // search) after the rest, newest first; an undated document sorts last on both SQLite and Postgres.
+        const linkedSorted = [...linkedRows].sort((a, b) => Number(isSideSubject(a.title, query)) - Number(isSideSubject(b.title, query))
+            || (Number(b.source_year) || 0) - (Number(a.source_year) || 0)
+            || Number(b.id) - Number(a.id));
+
         const seen = new Set();
         const taken = {};
-        return rows
-            // Newest first; an undated document sorts last on both SQLite and Postgres.
-            .sort((a, b) => (Number(b.source_year) || 0) - (Number(a.source_year) || 0) || Number(b.id) - Number(a.id))
+        const kindOrder = Object.keys(KIND_CAPS);
+        return [...titleMatches, ...linkedSorted]
             .flatMap((row) => {
                 const kind = kindOf(row.evidence_tier);
                 const title = String(row.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -207,8 +218,11 @@ async function linkedArticlesForQuery(db, query, { env = process.env } = {}) {
                 if (!matchesPopulationFilter(article, query)) return [];
                 seen.add(title);
                 taken[kind] = (taken[kind] || 0) + 1;
-                return [article];
-            });
+                return [{ kind, article }];
+            })
+            // Stable sort: kind by kind, keeping the order inside each.
+            .sort((a, b) => kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind))
+            .map((entry) => entry.article);
     } catch {
         return [];
     }
