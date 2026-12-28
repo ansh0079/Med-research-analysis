@@ -324,16 +324,38 @@ function specificityTier(article, query) {
     return match >= 0.55 ? 1 : 2;
 }
 
+/** How many of a group show ahead of the landmark trials when a search has trials. */
+const CAP_BEFORE_TRIALS = Object.freeze({ guidelines: 4, meta_analyses: 4 });
+
+/**
+ * A long run of guidelines and meta-analyses pushed the defining trials off the first screen. When there are trials,
+ * keep the first few of each ahead of them and place the rest straight after, marked as overflow. Nothing is dropped.
+ */
+function orderWithTrialsInReach(ranked, order) {
+    const hasTrials = (ranked.landmark_trials || []).length > 0;
+    const overflow = [];
+    const out = [];
+    for (const key of order) {
+        const cap = hasTrials ? CAP_BEFORE_TRIALS[key] : undefined;
+        const rows = ranked[key] || [];
+        out.push(...(cap ? rows.slice(0, cap) : rows));
+        if (cap) overflow.push(...rows.slice(cap).map((article) => ({ ...article, _laneOverflow: true })));
+        if (key === 'landmark_trials') out.push(...overflow.splice(0));
+    }
+    return out;
+}
+
 function rankArticlesWithinLanes(articles = [], { intent = 'general', laneRanking = laneRankingMode(), queryContext = {} } = {}) {
     const groups = Object.fromEntries(EVIDENCE_LANES.map((key) => [key, []]));
     for (const article of Array.isArray(articles) ? articles : []) {
         const lane = groups[article?._evidenceLane] ? article._evidenceLane : 'supporting';
         groups[lane].push(article);
     }
-    const out = [];
-    for (const key of laneOrderForIntent(intent)) {
+    const byLane = {};
+    const order = laneOrderForIntent(intent);
+    for (const key of order) {
         if (laneRanking === 'v2') {
-            out.push(...rankLaneV2(groups[key], key, queryContext));
+            byLane[key] = rankLaneV2(groups[key], key, queryContext);
             continue;
         }
         const ranked = groups[key]
@@ -353,9 +375,9 @@ function rankArticlesWithinLanes(articles = [], { intent = 'general', laneRankin
                 if (other) article._laneShadow = { servedRank: i + 1, v2Rank: other.rank, rankDelta: other.rank - (i + 1), v2Score: other.score, trace: other.trace };
             });
         }
-        out.push(...ranked);
+        byLane[key] = ranked;
     }
-    return out;
+    return orderWithTrialsInReach(byLane, order);
 }
 
 module.exports = {
