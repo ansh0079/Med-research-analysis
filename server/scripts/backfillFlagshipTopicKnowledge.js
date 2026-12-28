@@ -83,7 +83,7 @@ async function main() {
         const existingSources = parseSourceArticles(existing);
         const needsSources = existingSources.length < 3;
         const needsRow = !existing;
-        const protectedStatus = ['human_reviewed', 'locked', 'verified'].includes(
+        const protectedStatus = ['human_reviewed', 'unreviewed_bulk_script', 'locked', 'verified'].includes(
             String(existing?.status || '').toLowerCase()
         );
 

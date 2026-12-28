@@ -29,6 +29,13 @@ function createMockDb() {
     return db;
 }
 
+describe('readiness question count', () => {
+    test('leaves out withdrawn questions only', () => {
+        const source = require('fs').readFileSync(require.resolve('../../server/services/topic/topicReadinessService'), 'utf8');
+        expect(source).toContain("COALESCE(review_state, '') != 'withdrawn'");
+    });
+});
+
 describe('topicReadinessService', () => {
     test('journal rows and background text cannot satisfy guideline readiness', async () => {
         const db = createMockDb().set('curriculum', [{ id: 1, display_name: 'Sepsis' }])
