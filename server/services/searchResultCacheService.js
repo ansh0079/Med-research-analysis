@@ -50,7 +50,8 @@ function buildSearchResultCacheKey({
         vectorEnabled: Boolean(vectorEnabled),
         actor: userId ? `user:${userId}` : `session:${sessionId || 'anon'}`,
         rankerMode: process.env.SEARCH_SHADOW_RANKER_MODE || 'shadow',
-        version: 2,
+        // Bump whenever ranking or library matching changes: complete results are stored for a month.
+        version: 3,
         previousQueries: normalizeArray(previousQueries).slice(-5),
         parsedStudyTypes: normalizeArray(parsedStudyTypes),
         parsedYearFilters: normalizeArray(parsedYearFilters),
@@ -82,7 +83,8 @@ function buildSharedSearchCacheKey({
         specificity,
         vectorEnabled: Boolean(vectorEnabled),
         rankerMode: process.env.SEARCH_SHADOW_RANKER_MODE || 'shadow',
-        version: 2,
+        // Bump whenever ranking or library matching changes: complete results are stored for a month.
+        version: 3,
         parsedStudyTypes: normalizeArray(parsedStudyTypes).sort(),
         parsedYearFilters: normalizeArray(parsedYearFilters).sort(),
         intent: queryIntentProfile?.primaryIntent || null,
