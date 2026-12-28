@@ -56,7 +56,7 @@ async function run() {
         console.log(`${ok ? 'PASS' : 'FAIL'}  ${query} :: ${name}`);
     };
     for (const c of CASES) {
-        const res = await fetch(`${BASE}/api/search?q=${encodeURIComponent(c.query)}&limit=12`);
+        const res = await fetch(`${BASE}/api/search?q=${encodeURIComponent(c.query)}&limit=${process.env.LIMIT || 12}`);
         if (!res.ok) { report(c.query, `HTTP ${res.status}`, false); continue; }
         const articles = (await res.json()).articles || [];
         const first = articles[0] || {};
