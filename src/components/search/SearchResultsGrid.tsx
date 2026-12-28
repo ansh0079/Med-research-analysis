@@ -15,18 +15,21 @@ const LANE_LABELS: Record<EvidenceLaneKey, string> = {
 
 /** Keep the server's ranked order. A heading starts only when the lane changes. */
 export function sectionsInServedOrder(articles: Article[], searchPack?: SearchPack | null) {
-  const sections: { key: string; lane: EvidenceLaneKey; label: string; articles: Article[]; startIndex: number }[] = [];
+  const sections: { key: string; lane: EvidenceLaneKey; overflow: boolean; label: string; articles: Article[]; startIndex: number }[] = [];
   articles.forEach((article, index) => {
     const lane = (article._evidenceLane || 'supporting') as EvidenceLaneKey;
     const current = sections[sections.length - 1];
-    if (current && current.lane === lane) {
+    const overflow = Boolean(article._laneOverflow);
+    if (current && current.lane === lane && current.overflow === overflow) {
       current.articles.push(article);
       return;
     }
+    const label = searchPack?.lanes?.[lane]?.label || LANE_LABELS[lane] || lane.replace(/_/g, ' ');
     sections.push({
       key: `${lane}:${index}`,
       lane,
-      label: searchPack?.lanes?.[lane]?.label || LANE_LABELS[lane] || lane.replace(/_/g, ' '),
+      overflow,
+      label: overflow ? `More ${label.toLowerCase()}` : label,
       articles: [article],
       startIndex: index,
     });

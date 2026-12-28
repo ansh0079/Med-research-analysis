@@ -21,6 +21,17 @@ describe('sectionsInServedOrder', () => {
   });
 });
 
+describe('overflow headings', () => {
+  it('labels results held back behind the trials', () => {
+    const sections = sectionsInServedOrder([
+      paper('g1', 'Guideline one', 'guidelines'),
+      paper('t1', 'Trial', 'landmark_trials'),
+      { ...paper('g5', 'Guideline five', 'guidelines'), _laneOverflow: true },
+    ]);
+    expect(sections.map((section) => section.label.startsWith('More '))).toEqual([false, false, true]);
+  });
+});
+
 describe('SearchResultsGrid', () => {
   it('renders the first ranked paper before a later guideline', () => {
     render(

@@ -61,6 +61,8 @@ export interface Article {
   _eligibilityRoute?: 'concept' | 'registry' | 'curated_landmark' | 'verified_topic_link' | 'semantic_rescue' | null;
   /** Desk lane for cascade display. */
   _evidenceLane?: 'guidelines' | 'meta_analyses' | 'landmark_trials' | 'reviews' | 'supporting';
+  /** Beyond the few shown ahead of the landmark trials. */
+  _laneOverflow?: boolean;
   /** Rank before personalization, based on evidence/relevance signals. */
   _evidenceRank?: number;
   /** Rank after learner personalization has been applied. */

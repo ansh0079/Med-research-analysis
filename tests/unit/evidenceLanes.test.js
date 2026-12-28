@@ -151,6 +151,20 @@ describe('evidence lanes', () => {
         expect(diagnostic.map((row) => row.uid)).toEqual(['trial', 'review']);
     });
 
+    test('with trials, four guidelines and four meta-analyses come first and the rest follow the trials', () => {
+        const many = (lane, n) => Array.from({ length: n }, (_, i) => ({ uid: `${lane}-${i}`, _evidenceLane: lane, _evidenceRank: i + 1 }));
+        const rows = [...many('guidelines', 6), ...many('meta_analyses', 5), ...many('landmark_trials', 1), ...many('reviews', 1)];
+        const out = rankArticlesWithinLanes(rows);
+        expect(out).toHaveLength(rows.length);
+        expect(out.map((row) => `${row.uid}${row._laneOverflow ? '+' : ''}`)).toEqual([
+            'guidelines-0', 'guidelines-1', 'guidelines-2', 'guidelines-3',
+            'meta_analyses-0', 'meta_analyses-1', 'meta_analyses-2', 'meta_analyses-3',
+            'landmark_trials-0', 'guidelines-4+', 'guidelines-5+', 'meta_analyses-4+', 'reviews-0',
+        ]);
+        const noTrials = rankArticlesWithinLanes(many('guidelines', 6));
+        expect(noTrials.some((row) => row._laneOverflow)).toBe(false);
+    });
+
     test('groups read guidelines, meta-analyses, trials, reviews, other; newest first within each', () => {
         const rows = [
             { uid: 'other', _evidenceLane: 'supporting', year: 2026 },
