@@ -262,12 +262,18 @@ describe('v2 is opt-in and comparable against what is served', () => {
     });
 
     test('shadow serves v1 and records what v2 would have done, without changing the order', () => {
-        const shadow = rankArticlesWithinLanes(candidates(), { intent: 'guideline', laneRanking: 'shadow', queryContext: pregnancyQuery });
+        // No query text: v1 then has only dates to go on, so the two rankers disagree.
+        const shadow = rankArticlesWithinLanes(candidates(), { intent: 'guideline', laneRanking: 'shadow', queryContext: { ...pregnancyQuery, query: '', population: 'pregnancy' } });
         expect(shadow.map((a) => a.uid)).toEqual(['adult-guideline', 'pregnancy-guideline']); // served order is still v1
         expect(shadow[0]._laneShadow).toMatchObject({ servedRank: 1, v2Rank: 2, rankDelta: 1 });
         expect(shadow[0]._laneShadow.trace.version).toBe(2);
         const summary = laneShadowSummary(shadow);
         expect(summary).toMatchObject({ compared: 2, moved: 2, maxDisplacement: 1, topChanged: ['guidelines'] });
+    });
+
+    test('v1 puts the guideline for the asked population first when the query names it', () => {
+        const v1 = rankArticlesWithinLanes(candidates(), { intent: 'guideline', laneRanking: 'v1', queryContext: pregnancyQuery });
+        expect(v1.map((a) => a.uid)).toEqual(['pregnancy-guideline', 'adult-guideline']);
     });
 
     test('there is no shadow comparison when the ranker is not in shadow mode', () => {

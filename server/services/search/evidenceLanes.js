@@ -8,12 +8,14 @@ const {
 } = require('../evidenceBouquet/articleClassifiers');
 const {
     isOffTopic,
+    queryMatchScore,
     queryAliasMatchScore,
     matchesPopulationFilter,
 } = require('../evidenceBouquet/queryRelevance');
 const {
     originalConditionTerms,
     articleMatchesConditionTerm,
+    namesOppositeSubject,
 } = require('../../utils/conditionQuery');
 
 const EVIDENCE_LANES = Object.freeze(['guidelines', 'meta_analyses', 'landmark_trials', 'reviews', 'supporting']);
@@ -121,6 +123,10 @@ const NON_DISTINCTIVE_CONDITION_TERMS = new Set([
 function evaluateEligibility(article, { query, queryMeshTerms = [], queryAliases = [] } = {}) {
     if (article?._retraction?.isRetracted) {
         return { eligible: false, route: null, rejectionReason: 'retracted' };
+    }
+    // Before the pin and alias routes: a famous trial in the opposite patients is still the wrong answer.
+    if (namesOppositeSubject(article?.title, query)) {
+        return { eligible: false, route: null, rejectionReason: 'opposite_subject' };
     }
     if (!matchesPopulationFilter(article, query)) {
         return { eligible: false, route: null, rejectionReason: 'population_mismatch' };
@@ -310,6 +316,14 @@ function laneShadowSummary(articles = []) {
 }
 
 /** Rank independently inside each lane with lane-specific scores, then concatenate in intent order. */
+/** 0 on the exact question, 1 on most of it, 2 only loosely related. */
+function specificityTier(article, query) {
+    if (!query) return 0;
+    const match = Math.max(queryMatchScore(article, query), article?._pinnedLandmark ? 0.55 : 0);
+    if (match >= 0.8) return 0;
+    return match >= 0.55 ? 1 : 2;
+}
+
 function rankArticlesWithinLanes(articles = [], { intent = 'general', laneRanking = laneRankingMode(), queryContext = {} } = {}) {
     const groups = Object.fromEntries(EVIDENCE_LANES.map((key) => [key, []]));
     for (const article of Array.isArray(articles) ? articles : []) {
@@ -323,9 +337,10 @@ function rankArticlesWithinLanes(articles = [], { intent = 'general', laneRankin
             continue;
         }
         const ranked = groups[key]
-            .map((article) => ({ article, score: scoreArticleInLane(article, key) }))
-            // Newest first inside a group; the lane score only separates papers from the same year.
+            .map((article) => ({ article, score: scoreArticleInLane(article, key), tier: specificityTier(article, queryContext.query) }))
+            // Papers on the exact question first, newest first among them; the lane score only separates the same year.
             .sort((a, b) => Number(Boolean(b.article._topicLinkMatch)) - Number(Boolean(a.article._topicLinkMatch))
+                || a.tier - b.tier
                 || publicationYear(b.article) - publicationYear(a.article)
                 || b.score - a.score
                 || (Number(a.article._evidenceRank) || 9999) - (Number(b.article._evidenceRank) || 9999))

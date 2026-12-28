@@ -9,6 +9,8 @@ const {
     loadAllClinicalQueryAliasRules,
 } = require('../clinicalQueryAliasSeeds');
 
+const { landmarkTrialPmids } = require('./landmarkTrials');
+
 const CLINICAL_QUERY_ALIAS_RULES = loadClinicalQueryAliasRules();
 const DATA_DRIVEN_ALIAS_RULES = loadClinicalQueryAliasSeeds();
 const ALL_CLINICAL_QUERY_ALIAS_RULES = loadAllClinicalQueryAliasRules();
@@ -30,13 +32,13 @@ function clinicalQueryAliases(query) {
 
 function clinicalQueryPinnedPmids(query) {
     const text = String(query || '');
-    const out = new Set();
+    const out = new Set(landmarkTrialPmids(text));
     for (const rule of ALL_CLINICAL_QUERY_ALIAS_RULES) {
         if (Array.isArray(rule.pmids) && rule.all.every((pattern) => pattern.test(text))) {
             rule.pmids.forEach((pmid) => out.add(pmid));
         }
     }
-    return [...out].slice(0, 6);
+    return [...out].slice(0, 8);
 }
 
 function pubmedTextAlias(alias) {

@@ -1,0 +1,522 @@
+{
+  "version": 1,
+  "description": "Landmark trials pinned into search. PMIDs resolved from PubMed by exact title (2026-12-28). A trial is pinned when the query matches condition and either matches topic or adds nothing beyond the condition; topicRequired trials always need the topic.",
+  "trials": [
+    {
+      "name": "EMPEROR-Preserved",
+      "pmid": "34449189",
+      "title": "Empagliflozin in Heart Failure with a Preserved Ejection Fraction.",
+      "year": 2021,
+      "condition": "\\bpreserved ejection\\b|\\bhfpef\\b",
+      "topic": "sglt|gliflozin"
+    },
+    {
+      "name": "DELIVER",
+      "pmid": "36027570",
+      "title": "Dapagliflozin in Heart Failure with Mildly Reduced or Preserved Ejection Fraction.",
+      "year": 2022,
+      "condition": "\\bpreserved ejection\\b|\\bhfpef\\b",
+      "topic": "sglt|gliflozin"
+    },
+    {
+      "name": "FINEARTS-HF",
+      "pmid": "39225278",
+      "title": "Finerenone in Heart Failure with Mildly Reduced or Preserved Ejection Fraction.",
+      "year": 2024,
+      "condition": "\\bpreserved ejection\\b|\\bhfpef\\b",
+      "topic": "finerenone|mineralocorticoid|aldosterone|\\bmra\\b"
+    },
+    {
+      "name": "STEP-HFpEF",
+      "pmid": "37622681",
+      "title": "Semaglutide in Patients with Heart Failure with Preserved Ejection Fraction and Obesity.",
+      "year": 2023,
+      "condition": "\\bpreserved ejection\\b|\\bhfpef\\b",
+      "topic": "semaglutide|glp|obes"
+    },
+    {
+      "name": "TTM2",
+      "pmid": "34133859",
+      "title": "Hypothermia versus Normothermia after Out-of-Hospital Cardiac Arrest.",
+      "year": 2021,
+      "condition": "\\bcardiac arrest\\b|\\bohca\\b|\\btargeted temperature\\b",
+      "topic": "temperature|hypotherm|normotherm|fever|cooling"
+    },
+    {
+      "name": "TTM",
+      "pmid": "24237006",
+      "title": "Targeted temperature management at 33°C versus 36°C after cardiac arrest.",
+      "year": 2013,
+      "condition": "\\bcardiac arrest\\b|\\bohca\\b|\\btargeted temperature\\b",
+      "topic": "temperature|hypotherm|normotherm|fever|cooling"
+    },
+    {
+      "name": "HACA",
+      "pmid": "11856793",
+      "title": "Mild therapeutic hypothermia to improve the neurologic outcome after cardiac arrest.",
+      "year": 2002,
+      "condition": "\\bcardiac arrest\\b|\\bohca\\b|\\btargeted temperature\\b",
+      "topic": "hypotherm|cooling"
+    },
+    {
+      "name": "HYPERION",
+      "pmid": "31577396",
+      "title": "Targeted Temperature Management for Cardiac Arrest with Nonshockable Rhythm.",
+      "year": 2019,
+      "condition": "\\bcardiac arrest\\b|\\bohca\\b|\\btargeted temperature\\b",
+      "topic": "temperature|hypotherm|cooling|nonshockable"
+    },
+    {
+      "name": "PARAMEDIC2",
+      "pmid": "30021076",
+      "title": "A Randomized Trial of Epinephrine in Out-of-Hospital Cardiac Arrest.",
+      "year": 2018,
+      "condition": "\\bcardiac arrest\\b|\\bohca\\b|\\btargeted temperature\\b",
+      "topic": "epinephrine|adrenaline|vasopressor"
+    },
+    {
+      "name": "Sort 1999",
+      "pmid": "10432325",
+      "title": "Effect of intravenous albumin on renal impairment and mortality in patients with cirrhosis and spontaneous bacterial peritonitis.",
+      "year": 1999,
+      "condition": "\\bspontaneous bacterial peritonitis\\b",
+      "topic": "albumin"
+    },
+    {
+      "name": "ATTIRE",
+      "pmid": "33657293",
+      "title": "A Randomized Trial of Albumin Infusions in Hospitalized Patients with Cirrhosis.",
+      "year": 2021,
+      "condition": "\\bcirrho",
+      "topic": "albumin"
+    },
+    {
+      "name": "ANSWER",
+      "pmid": "29861076",
+      "title": "Long-term albumin administration in decompensated cirrhosis (ANSWER): an open-label randomised trial.",
+      "year": 2018,
+      "condition": "\\bcirrho",
+      "topic": "albumin"
+    },
+    {
+      "name": "CONFIRM",
+      "pmid": "33657294",
+      "title": "Terlipressin plus Albumin for the Treatment of Type 1 Hepatorenal Syndrome.",
+      "year": 2021,
+      "condition": "\\bhepatorenal\\b",
+      "topic": "terlipressin|vasoconstrictor|albumin"
+    },
+    {
+      "name": "STOPAH",
+      "pmid": "25901427",
+      "title": "Prednisolone or pentoxifylline for alcoholic hepatitis.",
+      "year": 2015,
+      "condition": "\\balcohol(?:ic|[- ](?:associated|related)) hepatitis\\b",
+      "topic": "prednisolone|steroid|pentoxifylline"
+    },
+    {
+      "name": "Mathurin 2011",
+      "pmid": "22070476",
+      "title": "Early liver transplantation for severe alcoholic hepatitis.",
+      "year": 2011,
+      "condition": "\\balcohol(?:ic|[- ](?:associated|related)) hepatitis\\b",
+      "topic": "transplant"
+    },
+    {
+      "name": "CANONIC",
+      "pmid": "23474284",
+      "title": "Acute-on-chronic liver failure is a distinct syndrome that develops in patients with acute decompensation of cirrhosis.",
+      "year": 2013,
+      "condition": "\\baclf\\b|\\bacute[- ]on[- ]chronic liver\\b",
+      "topic": "defin|diagnos|criteria|prognos|mortality|classif"
+    },
+    {
+      "name": "Early TIPS",
+      "pmid": "20573925",
+      "title": "Early use of TIPS in patients with cirrhosis and variceal bleeding.",
+      "year": 2010,
+      "condition": "\\bvarice",
+      "topic": "\\btips\\b|portosystemic"
+    },
+    {
+      "name": "Villanueva 2013",
+      "pmid": "23281973",
+      "title": "Transfusion strategies for acute upper gastrointestinal bleeding.",
+      "year": 2013,
+      "condition": "\\bupper gastrointestinal bleed|\\bupper gi bleed|\\bugib\\b",
+      "topic": "transfus|h(?:a)?emoglobin"
+    },
+    {
+      "name": "Rifaximin",
+      "pmid": "20335583",
+      "title": "Rifaximin treatment in hepatic encephalopathy.",
+      "year": 2010,
+      "condition": "\\bhepatic encephalopathy\\b",
+      "topic": "rifaximin"
+    },
+    {
+      "name": "ORAL Surveillance",
+      "pmid": "35081280",
+      "title": "Cardiovascular and Cancer Risk with Tofacitinib in Rheumatoid Arthritis.",
+      "year": 2022,
+      "condition": "\\brheumatoid arthritis\\b",
+      "topic": "tofacitinib|\\bjak\\b|cardiovascular|cancer",
+      "topicRequired": true
+    },
+    {
+      "name": "ADRENAL",
+      "pmid": "29347874",
+      "title": "Adjunctive Glucocorticoid Therapy in Patients with Septic Shock.",
+      "year": 2018,
+      "condition": "\\bseptic shock\\b",
+      "topic": "steroid|hydrocortisone|glucocorticoid"
+    },
+    {
+      "name": "APROCCHSS",
+      "pmid": "29490185",
+      "title": "Hydrocortisone plus Fludrocortisone for Adults with Septic Shock.",
+      "year": 2018,
+      "condition": "\\bseptic shock\\b",
+      "topic": "steroid|hydrocortisone|glucocorticoid"
+    },
+    {
+      "name": "CLOVERS",
+      "pmid": "36688507",
+      "title": "Early Restrictive or Liberal Fluid Management for Sepsis-Induced Hypotension.",
+      "year": 2023,
+      "condition": "\\bsepsis\\b|\\bseptic shock\\b",
+      "topic": "fluid|resuscitation"
+    },
+    {
+      "name": "VASST",
+      "pmid": "18305265",
+      "title": "Vasopressin versus norepinephrine infusion in patients with septic shock.",
+      "year": 2008,
+      "condition": "\\bseptic shock\\b",
+      "topic": "vasopress"
+    },
+    {
+      "name": "SEPSISPAM",
+      "pmid": "24635770",
+      "title": "High versus low blood-pressure target in patients with septic shock.",
+      "year": 2014,
+      "condition": "\\bseptic shock\\b",
+      "topic": "blood pressure|\\bmap\\b|arterial pressure"
+    },
+    {
+      "name": "STARRT-AKI",
+      "pmid": "32668114",
+      "title": "Timing of Initiation of Renal-Replacement Therapy in Acute Kidney Injury.",
+      "year": 2020,
+      "condition": "\\bacute kidney injury\\b|\\baki\\b|\\bintensive care\\b|\\bicu\\b|\\bcritical(?:ly)? ill",
+      "topic": "renal[- ]replacement|dialysis|\\brrt\\b|haemofiltration|hemofiltration",
+      "topicRequired": true
+    },
+    {
+      "name": "AKIKI",
+      "pmid": "27181456",
+      "title": "Initiation Strategies for Renal-Replacement Therapy in the Intensive Care Unit.",
+      "year": 2016,
+      "condition": "\\bacute kidney injury\\b|\\baki\\b|\\bintensive care\\b|\\bicu\\b|\\bcritical(?:ly)? ill",
+      "topic": "renal[- ]replacement|dialysis|\\brrt\\b|haemofiltration|hemofiltration",
+      "topicRequired": true
+    },
+    {
+      "name": "SMART",
+      "pmid": "29485925",
+      "title": "Balanced Crystalloids versus Saline in Critically Ill Adults.",
+      "year": 2018,
+      "condition": "\\bcritical(?:ly)? ill|\\bicu\\b|\\bintensive care\\b|\\bcrystalloid|\\bbalanced (?:fluid|solution)",
+      "topic": "crystalloid|saline|balanced",
+      "topicRequired": true
+    },
+    {
+      "name": "DAPA-CKD",
+      "pmid": "32970396",
+      "title": "Dapagliflozin in Patients with Chronic Kidney Disease.",
+      "year": 2020,
+      "condition": "\\bchronic kidney disease\\b|\\bckd\\b|\\bdiabetic (?:kidney|nephropathy)\\b",
+      "topic": "sglt|gliflozin"
+    },
+    {
+      "name": "FIDELIO-DKD",
+      "pmid": "33264825",
+      "title": "Effect of Finerenone on Chronic Kidney Disease Outcomes in Type 2 Diabetes.",
+      "year": 2020,
+      "condition": "\\bchronic kidney disease\\b|\\bckd\\b|\\bdiabetic (?:kidney|nephropathy)\\b",
+      "topic": "finerenone|mineralocorticoid|\\bmra\\b"
+    },
+    {
+      "name": "FLOW",
+      "pmid": "38785209",
+      "title": "Effects of Semaglutide on Chronic Kidney Disease in Patients with Type 2 Diabetes.",
+      "year": 2024,
+      "condition": "\\bchronic kidney disease\\b|\\bckd\\b|\\bdiabetic (?:kidney|nephropathy)\\b",
+      "topic": "semaglutide|glp"
+    },
+    {
+      "name": "AFFIRM",
+      "pmid": "12466506",
+      "title": "A comparison of rate control and rhythm control in patients with atrial fibrillation.",
+      "year": 2002,
+      "condition": "\\batrial fibrillation\\b|\\bafib\\b",
+      "topic": "rate|rhythm"
+    },
+    {
+      "name": "EAST-AFNET 4",
+      "pmid": "32865375",
+      "title": "Early Rhythm-Control Therapy in Patients with Atrial Fibrillation.",
+      "year": 2020,
+      "condition": "\\batrial fibrillation\\b|\\bafib\\b",
+      "topic": "rhythm|ablation"
+    },
+    {
+      "name": "CASTLE-AF",
+      "pmid": "29385358",
+      "title": "Catheter Ablation for Atrial Fibrillation with Heart Failure.",
+      "year": 2018,
+      "condition": "\\batrial fibrillation\\b|\\bafib\\b",
+      "topic": "ablation"
+    },
+    {
+      "name": "ROCKET AF",
+      "pmid": "21830957",
+      "title": "Rivaroxaban versus warfarin in nonvalvular atrial fibrillation.",
+      "year": 2011,
+      "condition": "\\batrial fibrillation\\b|\\bafib\\b",
+      "topic": "rivaroxaban|\\bdoac|\\bnoac|direct oral|anticoag"
+    },
+    {
+      "name": "ELAN",
+      "pmid": "37222476",
+      "title": "Early versus Later Anticoagulation for Stroke with Atrial Fibrillation.",
+      "year": 2023,
+      "condition": "\\batrial fibrillation\\b|\\bafib\\b",
+      "topic": "stroke.*(?:anticoag|timing|start|early)|(?:anticoag|timing|start|early).*stroke",
+      "topicRequired": true
+    },
+    {
+      "name": "PEITHO",
+      "pmid": "24716681",
+      "title": "Fibrinolysis for patients with intermediate-risk pulmonary embolism.",
+      "year": 2014,
+      "condition": "\\bpulmonary embol",
+      "topic": "thrombolys|fibrinolys|tenecteplase|alteplase|intermediate|submassive"
+    },
+    {
+      "name": "AMPLIFY",
+      "pmid": "23808982",
+      "title": "Oral apixaban for the treatment of acute venous thromboembolism.",
+      "year": 2013,
+      "condition": "\\bpulmonary embol|\\bvenous thromboembol|\\bdeep vein\\b|\\bvte\\b|\\bdvt\\b",
+      "topic": "apixaban|\\bdoac|direct oral|anticoag"
+    },
+    {
+      "name": "EINSTEIN-PE",
+      "pmid": "22449293",
+      "title": "Oral rivaroxaban for the treatment of symptomatic pulmonary embolism.",
+      "year": 2012,
+      "condition": "\\bpulmonary embol",
+      "topic": "rivaroxaban|\\bdoac|direct oral|anticoag"
+    },
+    {
+      "name": "COMPLETE",
+      "pmid": "31475795",
+      "title": "Complete Revascularization with Multivessel PCI for Myocardial Infarction.",
+      "year": 2019,
+      "condition": "\\bmyocardial infarction\\b|\\bstemi\\b",
+      "topic": "multivessel|complete revascular|non-?culprit",
+      "topicRequired": true
+    },
+    {
+      "name": "SYGMA 1",
+      "pmid": "29768149",
+      "title": "Inhaled Combined Budesonide-Formoterol as Needed in Mild Asthma.",
+      "year": 2018,
+      "condition": "\\basthma\\b",
+      "topic": "budesonide|formoterol|as[- ]needed|mild"
+    },
+    {
+      "name": "REDUCE",
+      "pmid": "23695200",
+      "title": "Short-term vs conventional glucocorticoid therapy in acute exacerbations of chronic obstructive pulmonary disease: the REDUCE randomized clinical trial.",
+      "year": 2013,
+      "condition": "\\bcopd\\b|\\bchronic obstructive\\b",
+      "topic": "steroid|prednisol|glucocorticoid"
+    },
+    {
+      "name": "CAPE COD",
+      "pmid": "36942789",
+      "title": "Hydrocortisone in Severe Community-Acquired Pneumonia.",
+      "year": 2023,
+      "condition": "\\bcommunity[- ]acquired pneumonia\\b|\\bsevere pneumonia\\b",
+      "topic": "steroid|hydrocortisone"
+    },
+    {
+      "name": "DCCT",
+      "pmid": "8366922",
+      "title": "The effect of intensive treatment of diabetes on the development and progression of long-term complications in insulin-dependent diabetes mellitus.",
+      "year": 1993,
+      "condition": "\\btype 1 diabetes\\b|\\binsulin[- ]dependent\\b",
+      "topic": "intensive|complication|control|hba1c"
+    },
+    {
+      "name": "NICE-SUGAR",
+      "pmid": "19318384",
+      "title": "Intensive versus conventional glucose control in critically ill patients.",
+      "year": 2009,
+      "condition": "\\bcritical(?:ly)? ill|\\bicu\\b|\\bintensive care\\b|\\bsepsis\\b",
+      "topic": "glucose|glyc",
+      "topicRequired": true
+    },
+    {
+      "name": "TRICC",
+      "pmid": "9971864",
+      "title": "A multicenter, randomized, controlled clinical trial of transfusion requirements in critical care. Transfusion Requirements in Critical Care Investigators, Canadian Critical Care Trials Group.",
+      "year": 1999,
+      "condition": "\\bcritical(?:ly)? ill|\\bicu\\b|\\bintensive care\\b|\\btransfusion threshold",
+      "topic": "transfus|h(?:a)?emoglobin",
+      "topicRequired": true
+    },
+    {
+      "name": "Magpie",
+      "pmid": "12057549",
+      "title": "Do women with pre-eclampsia, and their babies, benefit from magnesium sulphate? The Magpie Trial: a randomised placebo-controlled trial.",
+      "year": 2002,
+      "condition": "\\bpre-?eclampsia\\b|\\beclampsia\\b",
+      "topic": "magnesium|seizure"
+    },
+    {
+      "name": "ASPRE",
+      "pmid": "28657417",
+      "title": "Aspirin versus Placebo in Pregnancies at High Risk for Preterm Preeclampsia.",
+      "year": 2017,
+      "condition": "\\bpre-?eclampsia\\b",
+      "topic": "aspirin|prevent|prophyla"
+    },
+    {
+      "name": "CHAP",
+      "pmid": "35363951",
+      "title": "Treatment for Mild Chronic Hypertension during Pregnancy.",
+      "year": 2022,
+      "condition": "\\bpregnan",
+      "topic": "chronic hypertension|antihypertensive|\\bhypertension\\b",
+      "topicRequired": true
+    },
+    {
+      "name": "BLISS-LN",
+      "pmid": "32937045",
+      "title": "Two-Year, Randomized, Controlled Trial of Belimumab in Lupus Nephritis.",
+      "year": 2020,
+      "condition": "\\blupus nephritis\\b",
+      "topic": "belimumab|biologic"
+    },
+    {
+      "name": "RAVE",
+      "pmid": "20647199",
+      "title": "Rituximab versus cyclophosphamide for ANCA-associated vasculitis.",
+      "year": 2010,
+      "condition": "\\banca\\b|\\bgranulomatosis with polyangiitis\\b|\\bmicroscopic polyangiitis\\b",
+      "topic": "rituximab|cyclophosphamide|induction"
+    },
+    {
+      "name": "PEXIVAS",
+      "pmid": "32053298",
+      "title": "Plasma Exchange and Glucocorticoids in Severe ANCA-Associated Vasculitis.",
+      "year": 2020,
+      "condition": "\\banca\\b|\\bgranulomatosis with polyangiitis\\b|\\bmicroscopic polyangiitis\\b",
+      "topic": "plasma|glucocorticoid|steroid"
+    },
+    {
+      "name": "ADVOCATE",
+      "pmid": "33596356",
+      "title": "Avacopan for the Treatment of ANCA-Associated Vasculitis.",
+      "year": 2021,
+      "condition": "\\banca\\b|\\bgranulomatosis with polyangiitis\\b|\\bmicroscopic polyangiitis\\b",
+      "topic": "avacopan|complement|steroid"
+    },
+    {
+      "name": "GiACTA",
+      "pmid": "28745999",
+      "title": "Trial of Tocilizumab in Giant-Cell Arteritis.",
+      "year": 2017,
+      "condition": "\\bgiant[- ]cell arteritis\\b|\\btemporal arteritis\\b",
+      "topic": "tocilizumab|il-?6"
+    },
+    {
+      "name": "SENSCIS",
+      "pmid": "31112379",
+      "title": "Nintedanib for Systemic Sclerosis-Associated Interstitial Lung Disease.",
+      "year": 2019,
+      "condition": "\\bsystemic sclerosis\\b|\\bscleroderma\\b",
+      "topic": "interstitial|\\bild\\b|nintedanib|antifibrotic",
+      "topicRequired": true
+    },
+    {
+      "name": "INPULSIS",
+      "pmid": "24836310",
+      "title": "Efficacy and safety of nintedanib in idiopathic pulmonary fibrosis.",
+      "year": 2014,
+      "condition": "\\bidiopathic pulmonary fibrosis\\b|\\bipf\\b",
+      "topic": "nintedanib|antifibrotic"
+    },
+    {
+      "name": "INTERACT2",
+      "pmid": "23713578",
+      "title": "Rapid blood-pressure lowering in patients with acute intracerebral hemorrhage.",
+      "year": 2013,
+      "condition": "\\bintracerebral h(?:a)?emorrhage\\b",
+      "topic": "blood pressure"
+    },
+    {
+      "name": "ESETT",
+      "pmid": "31774955",
+      "title": "Randomized Trial of Three Anticonvulsant Medications for Status Epilepticus.",
+      "year": 2019,
+      "condition": "\\bstatus epilepticus\\b",
+      "topic": "levetiracetam|valproate|phenytoin|second[- ]line"
+    },
+    {
+      "name": "de Gans 2002",
+      "pmid": "12432041",
+      "title": "Dexamethasone in adults with bacterial meningitis.",
+      "year": 2002,
+      "condition": "\\bbacterial meningitis\\b",
+      "topic": "dexamethasone|steroid"
+    },
+    {
+      "name": "DECRA",
+      "pmid": "21434843",
+      "title": "Decompressive craniectomy in diffuse traumatic brain injury.",
+      "year": 2011,
+      "condition": "\\btraumatic brain injury\\b|\\btbi\\b",
+      "topic": "craniectomy|intracranial pressure|\\bicp\\b",
+      "topicRequired": true
+    },
+    {
+      "name": "WATERFALL",
+      "pmid": "36103415",
+      "title": "Aggressive or Moderate Fluid Resuscitation in Acute Pancreatitis.",
+      "year": 2022,
+      "condition": "\\bacute pancreatitis\\b",
+      "topic": "fluid|resuscitation|hydration"
+    },
+    {
+      "name": "POET",
+      "pmid": "30152252",
+      "title": "Partial Oral versus Intravenous Antibiotic Treatment of Endocarditis.",
+      "year": 2019,
+      "condition": "\\bendocarditis\\b",
+      "topic": "oral|antibiotic"
+    },
+    {
+      "name": "EOLIA",
+      "pmid": "29791822",
+      "title": "Extracorporeal Membrane Oxygenation for Severe Acute Respiratory Distress Syndrome.",
+      "year": 2018,
+      "condition": "\\bards\\b|\\bacute respiratory distress\\b",
+      "topic": "\\becmo\\b|extracorporeal",
+      "topicRequired": true
+    }
+  ]
+}
