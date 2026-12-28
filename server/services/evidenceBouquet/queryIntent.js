@@ -157,9 +157,9 @@ function topicalMatchWeight(specificity) {
     // Raised so query/alias fit beats citation mass for Precision@5.
     // Prestige is also scaled by queryMatchScore; this is the residual lever
     // so a perfect topical hit can still outrun a weakly matched famous paper.
-    if (specificity === 'strict') return 36;
+    if (specificity === 'strict') return 56;
     if (specificity === 'broad') return 8;
-    return 40; // moderate default
+    return 60; // moderate default
 }
 
 module.exports = {

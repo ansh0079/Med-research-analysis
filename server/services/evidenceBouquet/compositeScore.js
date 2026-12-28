@@ -70,7 +70,7 @@ function computeCompositeScore(article, options = {}) {
     //    papers that happen to carry an OpenAlex citation count. Also treat a top-tier
     //    evidence study (RCT/SR/MA) in a flagship journal as a landmark candidate.
     const flagshipEvidence = (article._ebmScore ?? 0) >= 6 && getJournalBonus(article) >= 12;
-    if (citations >= LANDMARK_CITATION_THRESHOLD || flagshipEvidence) score += 15 * prestigeScale;
+    if (citations >= LANDMARK_CITATION_THRESHOLD || flagshipEvidence || article._pinnedLandmark) score += 15 * prestigeScale;
 
     // 8. Journal prestige bonus (tiered whitelist: +6 / +12 / +18)
     score += getJournalBonus(article) * prestigeScale;

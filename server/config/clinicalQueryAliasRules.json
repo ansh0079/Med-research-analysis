@@ -5,7 +5,7 @@
     {
       "all": [
         "\\bsglt2\\b|\\bsodium[- ]glucose\\b",
-        "\\bheart failure\\b|\\bhfref\\b|\\breduced ejection fraction\\b"
+        "^(?!.*\\bpreserved\\b)(?!.*\\bhfpef\\b).*(?:\\bheart failure\\b|\\bhfref\\b|\\breduced ejection fraction\\b)"
       ],
       "aliases": [
         "DAPA-HF",

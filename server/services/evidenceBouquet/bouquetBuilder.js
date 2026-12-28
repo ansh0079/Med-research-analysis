@@ -94,7 +94,9 @@ function buildEvidenceBouquet(articles, query, options = {}) {
     const aliasWeight = 28;
 
     const scored = filtered.map((a) => {
-        const matchScore = queryMatchScore(a, query);
+        // A pinned trial's title often lacks the query's words (its acronym, the modern name of the condition); the
+        // curated rule already established that it answers the query.
+        const matchScore = Math.max(queryMatchScore(a, query), a._pinnedLandmark ? 0.7 : 0);
         let score = computeCompositeScore(a, { queryMatchScore: matchScore, query });
         score += intentRecencyAdjustment(a, queryIntent, query);
         const aliasMatchScore = queryAliasMatchScore(a, options.queryAliases);
@@ -105,7 +107,8 @@ function buildEvidenceBouquet(articles, query, options = {}) {
         // Curated exact-PMID pins (see clinicalQueryPinnedPmids) are a stronger signal
         // than a fuzzy alias/keyword match — they're a verified answer to this exact
         // query pattern, not text overlap. Boost enough to clear typical top-10 cutoffs.
-        if (a._pinnedLandmark) score += 30;
+        // Scaled by fit, so a pin for the wider condition does not outrank papers on the exact question.
+        if (a._pinnedLandmark) score += 30 * Math.max(0.7, matchScore);
         if (trajectoryTerms.length > 0) {
             const text = `${String(a.title || '')} ${String(a.abstract || '')}`.toLowerCase();
             const matchCount = trajectoryTerms.filter((t) => text.includes(t)).length;

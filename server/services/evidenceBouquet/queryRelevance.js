@@ -6,6 +6,7 @@ const {
     originalGenericTerms,
     articleMatchesConditionTerm,
     isCompetingAbbreviationSense,
+    namesOppositeSubject,
     textHasTerm,
 } = require('../../utils/conditionQuery');
 const { clinicalFacts, populationCovers, queryFacts } = require('../clinical/clinicalFacts');
@@ -66,11 +67,29 @@ function termInText(text, term, companionTerms = []) {
     return stem.length > 3 && textHasTerm(text, stem);
 }
 
+/** Words that narrow a question a little but do not name its subject. */
+const LOW_INFORMATION_TERMS = new Set((
+    'inhibitor inhibitors control dose dosing acute chronic severe mild moderate risk outcome outcomes rate level levels '
+    + 'initial timing duration effect effects strategy choice target targets trial randomized randomised mortality survival '
+    + 'criteria criterion normal clinically recommended '
+    + 'meta analysis study'
+).split(' '));
+
+function termWeight(term) {
+    return LOW_INFORMATION_TERMS.has(term) ? 0.4 : 1;
+}
+
+/**
+ * How specifically an article answers the query, 0 to 1: the weighted share of the query's own terms it covers,
+ * a title hit counting in full and an abstract hit less. 1 means the title names everything asked about. It does not
+ * saturate: a paper that misses one concept always scores below one that has them all.
+ */
 function queryMatchScore(article, query) {
     const title = String(article?.title || '').toLowerCase();
     const abstract = String(article?.abstract || '').toLowerCase();
     const searchText = `${title} ${abstract}`;
     if (isCompetingAbbreviationSense(article, query)) return 0;
+    if (namesOppositeSubject(title, query)) return 0;
 
     const conditionTerms = originalConditionTerms(query);
     const weakAnchors = originalWeakAnchorTerms(query);
@@ -90,8 +109,9 @@ function queryMatchScore(article, query) {
     }
 
     const conditionWeighted = conditionTerms.reduce((sum, term) => {
-        if (termInText(title, term, conditionTerms)) return sum + 1.5;
-        if (termInText(searchText, term, conditionTerms)) return sum + 1;
+        const weight = termWeight(term);
+        if (termInText(title, term, conditionTerms)) return sum + weight;
+        if (termInText(searchText, term, conditionTerms)) return sum + weight * 0.7;
         return sum;
     }, 0);
     const weakWeighted = weakAnchors.reduce((sum, term) => {
@@ -109,7 +129,7 @@ function queryMatchScore(article, query) {
     if (conditionTerms.length > 0) {
         if (conditionWeighted === 0 && weakWeighted === 0) return 0;
         if (conditionWeighted === 0) return Math.min(0.45, weakWeighted);
-        return Math.min(1, (conditionWeighted / conditionTerms.length) + Math.min(0.08, genericWeighted) + Math.min(0.12, weakWeighted));
+        return Math.min(1, (conditionWeighted / conditionTerms.reduce((sum, term) => sum + termWeight(term), 0)) + Math.min(0.08, genericWeighted) + Math.min(0.12, weakWeighted));
     }
     if (weakAnchors.length > 0) {
         if (weakWeighted === 0) return 0;
@@ -162,6 +182,7 @@ function isOffTopic(article, query, options = {}) {
     const searchText = `${title} ${abstract}`;
 
     if (isCompetingAbbreviationSense(article, query)) return true;
+    if (namesOppositeSubject(title, query)) return true;
     // Guideline-type searches pull in veterinary guidelines (diabetes in cats, CKD in dogs).
     if (VETERINARY_TITLE.test(title) && !VETERINARY_TITLE.test(q)) return true;
 

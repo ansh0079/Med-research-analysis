@@ -20,6 +20,17 @@ const GENERIC_CLINICAL_TERMS = new Set([
 ]);
 
 /**
+ * Question and position words. They carry no subject: counted as condition terms, "when" and "start"
+ * diluted relevance, and as weak anchors "is" or "how" let any paper through the off-topic gate.
+ */
+const FILLER_WORDS = new Set((
+    'when what which how why who does did do can could should would will is are was be been it its my our your this that these those '
+    + 'after before during between versus vs than from into over under by at if not no do i we you '
+    + 'diagnose diagnosed diagnosing treat treated treating manage managed managing distinguish meet meets bedside workup '
+    + 'start starting first line best latest new current give given need needs patient adult adults people'
+).split(' '));
+
+/**
  * 2–3 letter tokens that are not curated abbreviations. They must never be
  * discarded (that gated out "AS severity"), but they are too weak to require
  * as a hard match — an ankylosing-spondylitis paper often never writes "as".
@@ -28,6 +39,20 @@ const WEAK_SHORT_EXPANSIONS = {
     as: ['ankylosing spondylitis', 'aortic stenosis', 'axial spondyloarthritis'],
     gi: ['gastrointestinal', 'gastroenterology'],
     ca: ['cancer', 'carcinoma'],
+};
+
+/** Drug classes and interventions whose papers name the member, not the class. Prefixes, matched at a word start. */
+const CLASS_MEMBERS = {
+    sglt2: ['gliflozin', 'dapagliflozin', 'empagliflozin', 'canagliflozin', 'ertugliflozin', 'sotagliflozin', 'sodium-glucose', 'sodium glucose'],
+    glp: ['semaglutide', 'liraglutide', 'dulaglutide', 'exenatide', 'tirzepatide', 'glucagon-like'],
+    doac: ['apixaban', 'rivaroxaban', 'dabigatran', 'edoxaban', 'direct oral anticoag'],
+    noac: ['apixaban', 'rivaroxaban', 'dabigatran', 'edoxaban', 'direct oral anticoag'],
+    anticoagulation: ['anticoag', 'apixaban', 'rivaroxaban', 'dabigatran', 'edoxaban', 'warfarin', 'heparin'],
+    jak: ['tofacitinib', 'baricitinib', 'upadacitinib', 'janus kinase'],
+    steroids: ['steroid', 'corticosteroid', 'glucocorticoid', 'prednisolone', 'prednisone', 'hydrocortisone', 'dexamethasone', 'methylprednisolone'],
+    corticosteroids: ['steroid', 'corticosteroid', 'glucocorticoid', 'prednisolone', 'prednisone', 'hydrocortisone', 'dexamethasone', 'methylprednisolone'],
+    statins: ['statin', 'atorvastatin', 'rosuvastatin', 'simvastatin'],
+    temperature: ['hypothermi', 'normothermi', 'cooling', 'fever'],
 };
 
 /**
@@ -260,13 +285,15 @@ function discoverySearchQuery(topic) {
 function isStrongConditionToken(token) {
     const t = String(token || '').toLowerCase();
     if (!t || GENERIC_CLINICAL_TERMS.has(t)) return false;
-    return t.length > 3 || isClinicalAbbreviation(t);
+    // Curated abbreviations win: "ALL" and "AS" are conditions even though they are also English words.
+    if (isClinicalAbbreviation(t)) return true;
+    return t.length > 3 && !FILLER_WORDS.has(t);
 }
 
 function isWeakShortAnchor(token) {
     const t = String(token || '').toLowerCase();
     if (!t || GENERIC_CLINICAL_TERMS.has(t)) return false;
-    if (t.length > 3 || isClinicalAbbreviation(t)) return false;
+    if (t.length > 3 || isClinicalAbbreviation(t) || FILLER_WORDS.has(t)) return false;
     return t.length >= 2 && /[a-z]/.test(t);
 }
 
@@ -306,9 +333,12 @@ function articleMatchesConditionTerm(text, term, { companionTerms = [] } = {}) {
     const token = String(term || '').toLowerCase();
     if (!token || !haystack) return false;
 
+    // Synonyms are stored without hyphens ("non st elevation"); titles usually have them.
+    const unhyphenated = haystack.replace(/-/g, ' ');
     const lexicalHit = textHasTerm(haystack, token)
-        || synonymExpansionsForToken(token).some((phrase) => haystack.includes(phrase))
-        || (WEAK_SHORT_EXPANSIONS[token] || []).some((phrase) => haystack.includes(phrase));
+        || synonymExpansionsForToken(token).some((phrase) => haystack.includes(phrase) || unhyphenated.includes(phrase))
+        || (WEAK_SHORT_EXPANSIONS[token] || []).some((phrase) => haystack.includes(phrase))
+        || (CLASS_MEMBERS[token] || []).some((member) => new RegExp(`(?:^|[^a-z0-9])${escapeRegex(member)}`).test(haystack));
 
     const englishCues = ENGLISH_AMBIGUOUS_ABBREVIATIONS[token];
     if (englishCues) {
@@ -322,6 +352,31 @@ function articleMatchesConditionTerm(text, term, { companionTerms = [] } = {}) {
     }
 
     return lexicalHit;
+}
+
+/** Pairs that name different patients. A title naming only the other one answers a different question. */
+const OPPOSITE_SUBJECTS = [
+    [/\bpreserved (?:left ventricular )?ejection|\bhfpef\b|\bdiastolic heart failure\b/, /\breduced (?:left ventricular )?ejection|\bhfref\b|\bsystolic heart failure\b/],
+    [/\btype (?:1|i)(?: (?:and|or|versus|vs) (?:type )?(?:2|ii))? diabet|\binsulin[- ]dependent diabet|\bt1dm?\b/, /\btype (?:2|ii)(?: (?:and|or|versus|vs) (?:type )?(?:1|i))? diabet|\bnon[- ]insulin[- ]dependent diabet|\bt2dm?\b/],
+    [/\bupper (?:gi|gastrointestinal)\b|\bugib\b/, /\blower (?:gi|gastrointestinal)\b|\blgib\b/],
+    [/\bischa?emic stroke\b/, /\bintracerebral ha?emorrhage\b|\bha?emorrhagic stroke\b/],
+    [/\bhypokal/, /\bhyperkal/], [/\bhyponatr/, /\bhypernatr/], [/\bhypothyroid/, /\bhyperthyroid|\bthyrotoxic/],
+    [/\bhypocalc/, /\bhypercalc/], [/\bhypoglyc/, /\bhyperglyc/],
+    [/\bhepatitis b\b|\bhbv\b/, /\bhepatitis c\b|\bhcv\b/],
+    [/\bnon[- ]?st[- ](?:segment[- ])?elevation|\bnstemi\b/, /(?<!non[- ]?)\bst[- ](?:segment[- ])?elevation|\bstemi\b/],
+];
+
+/** True when the query names one side of a pair and the title names only the other. */
+function namesOppositeSubject(title, query) {
+    const t = String(title || '').toLowerCase();
+    const q = String(query || '').toLowerCase();
+    return OPPOSITE_SUBJECTS.some(([a, b]) => {
+        const qa = a.test(q);
+        const qb = b.test(q);
+        if (qa === qb) return false;
+        const [asked, other] = qa ? [a, b] : [b, a];
+        return other.test(t) && !asked.test(t);
+    });
 }
 
 function isCompetingAbbreviationSense(article, query) {
@@ -356,5 +411,6 @@ module.exports = {
     originalWeakAnchorTerms,
     originalGenericTerms,
     articleMatchesConditionTerm,
+    namesOppositeSubject,
     isCompetingAbbreviationSense,
 };
