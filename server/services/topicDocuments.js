@@ -10,6 +10,13 @@
 
 const FULL_TEXT = new Set(['jats', 'jats_recovered', 'pdf', 'pdf_recovered', 'group3-candidates', 'gap-audit', 'manual', 'nice_html']);
 
+/** Short names learners type for a topic filed under a longer heading. Read side only: link writes stay exact. */
+const READ_NAME_ALIASES = Object.freeze({
+    sepsis: ['Sepsis and septic shock'],
+    aki: ['Acute kidney injury prevention management', 'AKI: Diagnosis and Staging'],
+    'acute kidney injury': ['Acute kidney injury prevention management', 'AKI: Diagnosis and Staging'],
+});
+
 async function topicKeysForName(db, topic) {
     const name = String(topic || '').trim();
     if (!name) return [];
@@ -49,7 +56,10 @@ const SELECT = `SELECT d.*, g.title, g.source_year, g.full_text_source
 
 /** Confirmed documents for a topic, by display name. This is what learners are shown. */
 async function getConfirmedDocumentsForTopic(db, topic) {
-    const keys = await topicKeysForName(db, topic);
+    const name = String(topic || '').trim();
+    const aliases = READ_NAME_ALIASES[name.toLowerCase()] || [];
+    const keys = [];
+    for (const candidate of [name, ...aliases]) keys.push(...await topicKeysForName(db, candidate));
     if (!keys.length) return [];
     const marks = keys.map(() => '?').join(', ');
     const rows = await db.all(
@@ -92,4 +102,4 @@ async function summariseSourceLinks(db, topicId, sources = []) {
     return out;
 }
 
-module.exports = { getConfirmedDocumentsForTopic, listTopicDocuments, summariseSourceLinks, topicKeysForName };
+module.exports = { getConfirmedDocumentsForTopic, listTopicDocuments, summariseSourceLinks, topicKeysForName, READ_NAME_ALIASES };
