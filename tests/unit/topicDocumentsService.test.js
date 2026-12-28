@@ -69,3 +69,16 @@ test('source-link summary tells a reviewer which cited sources nobody has linked
         expect(summary).toEqual({ confirmed: 1, unreviewed: 1, rejected: 1, notLinked: 1, unlinkedPmids: ['99'] });
     } finally { sqlite.close(); }
 });
+
+test('short names read the longer topic, and unrelated names stay empty', async () => {
+    const asked = [];
+    const db = { all: async (sql, params) => { if (sql.includes('curriculum_topics')) asked.push(params[0]); return []; } };
+    await getConfirmedDocumentsForTopic(db, 'Sepsis');
+    expect(asked).toContain('Sepsis and septic shock');
+    asked.length = 0;
+    await getConfirmedDocumentsForTopic(db, 'AKI');
+    expect(asked).toEqual(['AKI', 'Acute kidney injury prevention management', 'AKI: Diagnosis and Staging']);
+    asked.length = 0;
+    await getConfirmedDocumentsForTopic(db, 'urticaria');
+    expect(asked).toEqual(['urticaria']);
+});

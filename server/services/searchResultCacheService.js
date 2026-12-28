@@ -51,7 +51,7 @@ function buildSearchResultCacheKey({
         actor: userId ? `user:${userId}` : `session:${sessionId || 'anon'}`,
         rankerMode: process.env.SEARCH_SHADOW_RANKER_MODE || 'shadow',
         // Bump whenever ranking or library matching changes: complete results are stored for a month.
-        version: 5,
+        version: 6,
         previousQueries: normalizeArray(previousQueries).slice(-5),
         parsedStudyTypes: normalizeArray(parsedStudyTypes),
         parsedYearFilters: normalizeArray(parsedYearFilters),

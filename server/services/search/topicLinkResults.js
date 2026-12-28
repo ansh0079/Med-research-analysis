@@ -9,7 +9,7 @@
  * library match behaves exactly as before.
  */
 
-const { topicKeysForName } = require('../topicDocuments');
+const { topicKeysForName, READ_NAME_ALIASES } = require('../topicDocuments');
 const { matchesPopulationFilter } = require('../evidenceBouquet/queryRelevance');
 const { matchLibraryGuidelines, isSideSubject } = require('./libraryGuidelineMatch');
 
@@ -37,11 +37,13 @@ const PUBTYPES = Object.freeze({
  * Kept explicit so single generic words ("liver") never widen into unrelated topics.
  */
 const SHORT_FORM_TOPIC_ALIASES = Object.freeze({
+    sepsis: READ_NAME_ALIASES.sepsis,
     aclf: ['acute-on-chronic liver failure'],
     acs: ['acute coronary syndrome', 'acs management'],
     af: ['atrial fibrillation'],
     afib: ['atrial fibrillation'],
-    aki: ['acute kidney injury'],
+    aki: ['acute kidney injury', ...READ_NAME_ALIASES.aki],
+    'acute kidney injury': READ_NAME_ALIASES['acute kidney injury'],
     ards: ['acute respiratory distress syndrome'],
     cap: ['community-acquired pneumonia'],
     cied: ['cardiac implantable electronic device', 'cardiac device safety'],
