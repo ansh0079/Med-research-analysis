@@ -176,7 +176,7 @@ mapTopicKnowledgeRow(row) {
 }
 
 isProtectedTopicKnowledgeStatus(status) {
-    return ['human_reviewed', 'locked', 'verified'].includes(String(status || '').toLowerCase());
+    return ['human_reviewed', 'unreviewed_bulk_script', 'locked', 'verified'].includes(String(status || '').toLowerCase());
 }
 
 mapTopicKnowledgeProposalRow(row) {

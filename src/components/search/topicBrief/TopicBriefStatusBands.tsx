@@ -132,7 +132,7 @@ export const TopicBriefStatusBands: React.FC<Props> = ({
         }`}>
           {/* Every human_reviewed page live today was stamped by a bulk sync script, not by a clinician
               (no mentor draft has a review decision), so it must not claim clinician review. */}
-          {agentGuidance.status === 'human_reviewed'
+          {agentGuidance.status === 'human_reviewed' || agentGuidance.status === 'unreviewed_bulk_script'
             ? 'Unverified'
             : agentGuidance.status === 'human_edited'
             ? 'Clinician edited'

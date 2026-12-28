@@ -240,7 +240,7 @@ async function seedCurriculumTopic({
             };
             try {
                 const existing = await db.getTopicKnowledge(topic.displayName).catch(() => null);
-                const protectedStatus = ['human_reviewed', 'locked', 'verified'].includes(
+                const protectedStatus = ['human_reviewed', 'unreviewed_bulk_script', 'locked', 'verified'].includes(
                     String(existing?.status || '').toLowerCase()
                 );
                 if (!protectedStatus) {

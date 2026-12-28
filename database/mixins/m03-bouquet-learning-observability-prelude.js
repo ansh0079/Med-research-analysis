@@ -199,7 +199,7 @@ async getStaleTopicsForRefresh({ minSignalCount = 3, maxAgeDays = 90, minPriorit
             // getTime() rather than raw `<` — a Date-vs-ISO-string `<` compares via
             // Date.toString(), which doesn't match ISO format and silently misorders.
             const staleEnough = !tk.last_refreshed_at || new Date(tk.last_refreshed_at).getTime() < new Date(oldCutoff).getTime();
-            const notLocked = !tk.status || !['locked', 'human_reviewed', 'verified'].includes(tk.status);
+            const notLocked = !tk.status || !['locked', 'human_reviewed', 'unreviewed_bulk_script', 'verified'].includes(tk.status);
             return staleEnough && notLocked;
         })
         .map((r) => {
@@ -290,7 +290,7 @@ async getStrongMemoryTopicsForRefresh({ minEngagementScore = 5, minRefreshAgeDay
         `SELECT normalized_topic, canonical_normalized, topic AS display_topic, confidence, status, last_refreshed_at
          FROM topic_knowledge
          WHERE (canonical_normalized IN (${inList(canons)}) OR normalized_topic IN (${inList(literalTopics)}))
-           AND (confidence >= 0.8 OR status = 'human_reviewed')
+           AND (confidence >= 0.8 OR status IN ('human_reviewed', 'unreviewed_bulk_script'))
            AND (last_refreshed_at IS NULL OR last_refreshed_at < ?)
            AND (status IS NULL OR status NOT IN ('locked'))`,
         [...canons, ...literalTopics, refreshCutoff]
