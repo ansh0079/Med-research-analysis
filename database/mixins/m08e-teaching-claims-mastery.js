@@ -75,7 +75,7 @@ async getUserClaimMastery(userId, topic, { limit = 80, gapDays = 90 } = {}) {
         }
     }
 
-    return rows.map((row) => {
+    const claims = rows.map((row) => {
         const attempts = Number(row.attempts || 0);
         const correct = Number(row.correct || 0);
         const gapSignals = Number(row.gap_signals || 0);
@@ -95,6 +95,76 @@ async getUserClaimMastery(userId, topic, { limit = 80, gapDays = 90 } = {}) {
             claimGapSignals: gapSignals,
             lastClaimGapAt: row.last_gap_at || null,
             masteryState,
+        };
+    });
+
+    // Missed or still-unproven questions come first so a topic with many paper claims cannot
+    // push them past the limit; mastered ones go last.
+    const questions = await this.getUserQuestionMastery(userId, normalized, gapCutoff);
+    return [
+        ...questions.filter((q) => q.masteryState !== 'mastered'),
+        ...claims,
+        ...questions.filter((q) => q.masteryState === 'mastered'),
+    ].slice(0, safeLimit);
+}
+
+// Quiz questions carry a claim key derived at serve time (mcqClaimKey.js) that has no row in
+// teaching_object_claims, so the query above never sees those answers. Read them from the
+// attempts themselves instead of writing one claim row per question, which would also inflate
+// the per-topic claim counts used for readiness.
+async getUserQuestionMastery(userId, normalized, gapCutoff) {
+    const attemptRows = await this.all(
+        `SELECT q.claim_key, q.is_correct, q.question_text, q.normalized_topic, q.created_at
+         FROM quiz_attempts q
+         WHERE q.user_id = ? AND q.claim_key IS NOT NULL AND q.claim_key != ''
+           AND (? = '' OR q.normalized_topic = ?)
+           AND NOT EXISTS (SELECT 1 FROM teaching_object_claims c WHERE c.claim_key = q.claim_key)
+         ORDER BY q.created_at DESC
+         LIMIT 2000`,
+        [userId, normalized, normalized]
+    );
+    if (attemptRows.length === 0) return [];
+
+    const gapRows = await this.all(
+        `SELECT claim_key, COUNT(*) AS gap_signals, MAX(occurred_at) AS last_gap_at
+         FROM learning_events
+         WHERE user_id = ? AND event_type = 'claim_gap'
+           AND (? = '' OR normalized_topic = ?)
+           AND occurred_at >= ?
+         GROUP BY claim_key`,
+        [userId, normalized, normalized, gapCutoff]
+    );
+    const gaps = new Map(gapRows.map((r) => [r.claim_key, r]));
+
+    // Rows arrive newest first; BKT needs them oldest first.
+    const byKey = new Map();
+    for (const row of attemptRows.reverse()) {
+        if (!byKey.has(row.claim_key)) byKey.set(row.claim_key, []);
+        byKey.get(row.claim_key).push(row);
+    }
+
+    return [...byKey.entries()].map(([claimKey, history]) => {
+        const latest = history[history.length - 1];
+        const sequence = history.map((r) => r.is_correct === 1 || r.is_correct === true);
+        const attempts = sequence.length;
+        const correct = sequence.filter(Boolean).length;
+        const gapSignals = Number(gaps.get(claimKey)?.gap_signals || 0);
+        const { masteryProbability } = computeMasteryFromSequence(sequence);
+        return {
+            ...this.mapTeachingObjectClaimRow({
+                claim_key: claimKey,
+                claim_text: latest.question_text || '',
+                normalized_topic: latest.normalized_topic,
+                source_path: 'quiz_question',
+            }),
+            attempts,
+            correct,
+            accuracy: Math.round((correct / attempts) * 100),
+            masteryProbability: Math.round(masteryProbability * 100) / 100,
+            lastAttemptAt: latest.created_at || null,
+            claimGapSignals: gapSignals,
+            lastClaimGapAt: gaps.get(claimKey)?.last_gap_at || null,
+            masteryState: gapSignals > 0 ? 'weak' : classifyMasteryState(masteryProbability, attempts),
         };
     });
 }

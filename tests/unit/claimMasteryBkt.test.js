@@ -93,4 +93,42 @@ describe('getUserClaimMastery (real SQLite, BKT-backed)', () => {
         expect(row.masteryState).toBe('weak');
         expect(row.claimGapSignals).toBeGreaterThan(0);
     });
+
+    test('answers to quiz questions count although no claim row exists for them', async () => {
+        await insertAttempt({ claimKey: 'q-missed', isCorrect: false, createdAt: '2026-01-01T00:00:00.000Z' });
+        for (let day = 1; day <= 5; day += 1) {
+            await insertAttempt({ claimKey: 'q-known', isCorrect: true, createdAt: `2026-01-0${day}T00:00:00.000Z` });
+        }
+
+        const rows = await db.getUserClaimMastery('u-bkt', 'ARDS');
+
+        expect(rows.map((r) => r.claimKey)).toEqual(['q-missed', 'q-known']);
+        expect(rows[0]).toMatchObject({ attempts: 1, correct: 0, masteryState: 'weak', claimText: 'q text' });
+        expect(rows[1]).toMatchObject({ attempts: 5, correct: 5, masteryState: 'mastered' });
+    });
+
+    test('a missed question is not pushed past the limit by untested claims', async () => {
+        await db.replaceTeachingObjectClaims({
+            objectKey: 'obj-4', normalizedTopic: 'ards',
+            claims: [1, 2, 3].map((n) => ({ claimKey: `paper-${n}`, claimText: `Paper claim ${n}` })),
+        });
+        await insertAttempt({ claimKey: 'q-missed', isCorrect: false, createdAt: '2026-01-01T00:00:00.000Z' });
+
+        const rows = await db.getUserClaimMastery('u-bkt', 'ards', { limit: 2 });
+
+        expect(rows).toHaveLength(2);
+        expect(rows[0].claimKey).toBe('q-missed');
+    });
+
+    test('an answer matching a claim row is counted once', async () => {
+        await db.replaceTeachingObjectClaims({
+            objectKey: 'obj-5', normalizedTopic: 'ards',
+            claims: [{ claimKey: 'shared', claimText: 'A claim with its own row.' }],
+        });
+        await insertAttempt({ claimKey: 'shared', isCorrect: true, createdAt: '2026-01-01T00:00:00.000Z' });
+
+        const rows = await db.getUserClaimMastery('u-bkt', 'ards');
+
+        expect(rows.filter((r) => r.claimKey === 'shared')).toHaveLength(1);
+    });
 });
