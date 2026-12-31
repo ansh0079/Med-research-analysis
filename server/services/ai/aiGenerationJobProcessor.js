@@ -105,6 +105,7 @@ async function processAiGenerationJobByKey(jobKey, deps) {
                 trainingStage: input.trainingStage || null,
                 userId: input.userId || null,
                 lineage: input.lineage || null,
+                synopsisStyleArmId: input.synopsisStyleArmId || null,
             });
             await completeJobAndClaims(db, jobKey, 'paper_synopsis', {
                 resultPayload: { ...result, jobKey },

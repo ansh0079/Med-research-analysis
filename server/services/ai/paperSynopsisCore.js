@@ -34,6 +34,8 @@ const {
 const { processPaperSynopsisTrust } = require('../paperSynopsisTrust');
 const { selectSynopsisStyleArm, recordBanditReward, POLICY_SYNOPSIS_STYLE } = require('../personalizationBanditService');
 const { buildSourceVersion, upsertSourceVersion } = require('../search/searchEvidenceSnapshot');
+const { SYNOPSIS_STYLE_ARMS } = require('../bandit/constants');
+const { scopeKeyForUser } = require('../bandit/sampling');
 const { isProvable } = require('../content/legacyContentPolicy');
 const { publicLineage } = require('../search/generationEvidenceContext');
 const { extractEvidenceQuotes } = require('./synopsisEvidenceQuotes');
@@ -85,7 +87,9 @@ function synopsisStyleArmCacheSuffix(armId) {
 
 function synopsisStyleCacheSuffix(synopsisStyleArm) {
     const scopeKey = String(synopsisStyleArm?.scopeKey || '');
-    if (!scopeKey.startsWith('user:')) return '';
+    const armId = String(synopsisStyleArm?.armId || '');
+    const isDefault = !armId || armId === DEFAULT_SYNOPSIS_STYLE_ARM;
+    if (isDefault && !scopeKey.startsWith('user:')) return '';
     return synopsisStyleArmCacheSuffix(synopsisStyleArm?.armId);
 }
 
@@ -112,21 +116,20 @@ const SYNOPSIS_REUSE_MAX_AGE_DAYS = Number(process.env.SYNOPSIS_REUSE_MAX_AGE_DA
  * @param {string} articleId
  * @param {{ maxAgeDays?: number, now?: number, styleArm?: string|null, articleHasFullText?: boolean }} [opts]
  */
+async function getStoredSynopsisForArm(db, articleId, styleArm = null) {
+    if (db?.getTeachingObjectByKey) {
+        return db.getTeachingObjectByKey(paperTeachingObjectKey(articleId, styleArm)).catch(() => null);
+    }
+    const arm = String(styleArm || '').trim();
+    if ((arm && arm !== DEFAULT_SYNOPSIS_STYLE_ARM) || !db?.getTeachingObjectForArticle) return null;
+    return db.getTeachingObjectForArticle(articleId).catch(() => null);
+}
+
 async function findReusableStoredSynopsis(db, articleId, { maxAgeDays = SYNOPSIS_REUSE_MAX_AGE_DAYS, now = Date.now(), styleArm = null, articleHasFullText = false } = {}) {
     if (!articleId) return null;
-    // The default arm keeps the historic `paper:<uid>` key, so it is fetched by
-    // article. Experiment arms live under their own key and must be fetched by
-    // it -- getTeachingObjectForArticle would otherwise return whichever arm was
-    // written most recently.
-    const arm = String(styleArm || '').trim();
-    const useArmKey = arm && arm !== DEFAULT_SYNOPSIS_STYLE_ARM;
-    const existing = useArmKey
-        ? (db?.getTeachingObjectByKey
-            ? await db.getTeachingObjectByKey(paperTeachingObjectKey(articleId, arm)).catch(() => null)
-            : null)
-        : (db?.getTeachingObjectForArticle
-            ? await db.getTeachingObjectForArticle(articleId).catch(() => null)
-            : null);
+    // Every arm is fetched by its own key (the default arm's is `paper:<uid>`):
+    // getTeachingObjectForArticle returns whichever arm was written most recently.
+    const existing = await getStoredSynopsisForArm(db, articleId, styleArm);
     const synopsis = existing?.payload?.synopsis;
     // Search persistence writes `paper` rows with no synopsis (provider pubmed /
     // openalex); those must not count as a hit.
@@ -173,6 +176,8 @@ async function invalidatePaperSynopsisCache({
     selectedModel = null,
     trainingStage = null,
     synopsisStyleArmId = null,
+    db = null,
+    userId = null,
 } = {}) {
     if (!cache || !article) return false;
     const models = selectedModel
@@ -182,7 +187,14 @@ async function invalidatePaperSynopsisCache({
         ? [trainingStage]
         : ['default', 'preclinical', 'early_clinical', 'finals', 'foundation_doctor'];
     const armSuffix = synopsisStyleArmCacheSuffix(synopsisStyleArmId);
-    const suffixes = armSuffix ? ['', armSuffix] : [''];
+    const styleSuffixes = armSuffix ? ['', armSuffix] : [''];
+    const preferences = userId && db
+        ? await getUserExplanationPreferences(db, userId).catch(() => null)
+        : null;
+    const preferenceSuffix = explanationPreferencesCacheSuffix(preferences);
+    const suffixes = preferenceSuffix
+        ? [...styleSuffixes, ...styleSuffixes.map((suffix) => `${preferenceSuffix}${suffix}`)]
+        : styleSuffixes;
     const del = cache.delAsync || cache.del;
     if (typeof del !== 'function') return false;
     const articleId = getPaperSynopsisArticleId(article);
@@ -198,21 +210,8 @@ async function invalidatePaperSynopsisCache({
 
 async function invalidateStoredPaperSynopsis(db, articleId, { styleArmId = null } = {}) {
     if (!db || !articleId) return false;
-    const objects = [];
-    if (typeof db.getTeachingObjectForArticle === 'function') {
-        const byArticle = await db.getTeachingObjectForArticle(articleId).catch(() => null);
-        if (byArticle?.objectKey) objects.push(byArticle);
-    }
-    if (typeof db.getTeachingObjectByKey === 'function') {
-        const defaultKeyed = await db.getTeachingObjectByKey(paperTeachingObjectKey(articleId)).catch(() => null);
-        if (defaultKeyed?.objectKey && !objects.some((row) => row.objectKey === defaultKeyed.objectKey)) {
-            objects.push(defaultKeyed);
-        }
-        if (styleArmId) {
-            const keyed = await db.getTeachingObjectByKey(paperTeachingObjectKey(articleId, styleArmId)).catch(() => null);
-            if (keyed?.objectKey && !objects.some((row) => row.objectKey === keyed.objectKey)) objects.push(keyed);
-        }
-    }
+    const shown = await getStoredSynopsisForArm(db, articleId, styleArmId);
+    const objects = shown?.objectKey ? [shown] : [];
     if (!objects.length || typeof db.upsertTeachingObject !== 'function') return false;
     const invalidatedAt = new Date().toISOString();
     await Promise.all(objects.map((object) => db.upsertTeachingObject({
@@ -252,6 +251,7 @@ async function runPaperSynopsisGeneration({
     userId = null,
     refresh = false,
     lineage = null,
+    synopsisStyleArmId = null,
 }) {
     const articleId = getPaperSynopsisArticleId(article);
     return withSpan('synopsis.paper.generate', {
@@ -276,6 +276,7 @@ async function runPaperSynopsisGeneration({
         articleId,
         userId,
         lineage,
+        synopsisStyleArmId,
     })));
 }
 
@@ -295,6 +296,7 @@ async function runPaperSynopsisGenerationInner({
     userId = null,
     refresh = false,
     lineage = null,
+    synopsisStyleArmId = null,
 }) {
     if (!article || typeof article !== 'object' || !article.title) {
         throw new Error('article with title is required');
@@ -314,7 +316,15 @@ async function runPaperSynopsisGenerationInner({
             return null;
         });
     }
-    const synopsisStyleArm = await selectSynopsisStyleArm(db, userId).catch(() => null);
+    const synopsisStyleArm = SYNOPSIS_STYLE_ARMS[synopsisStyleArmId]
+        ? {
+            armId: synopsisStyleArmId,
+            style: SYNOPSIS_STYLE_ARMS[synopsisStyleArmId],
+            scopeKey: userId ? scopeKeyForUser(userId) : 'global',
+            // Chosen by the reader, not sampled, so there is no selection probability.
+            propensity: null,
+        }
+        : await selectSynopsisStyleArm(db, userId).catch(() => null);
     const preferenceSuffix = `${explanationPreferencesCacheSuffix(explanationPreferences)}${synopsisStyleCacheSuffix(synopsisStyleArm)}`;
     const selectedModelForCache = providerCandidates[0]?.model || 'unknown';
     const candidateCacheKeys = [...new Set(providerCandidates

@@ -703,12 +703,15 @@ async function getOrEnqueueFullSynthesis({
     return fullSynthesisPlaceholder({ topic, jobKey, status: 'queued' });
 }
 
-function paperSynopsisJobKey(article, selectedModel, trainingStage = null, userId = null) {
+function paperSynopsisJobKey(article, selectedModel, trainingStage = null, userId = null, styleArmId = null) {
     const articleId = article?.uid || article?.pmid || article?.doi
         || crypto.createHash('md5').update(String(article?.title || '')).digest('hex').slice(0, 12);
     return withPromptVersion(
         'synopsis',
-        { articleId, selectedModel, trainingStage: trainingStage || 'default', userId: userId || 'shared' },
+        {
+            articleId, selectedModel, trainingStage: trainingStage || 'default', userId: userId || 'shared',
+            ...(styleArmId ? { styleArmId } : {}),
+        },
         'synop',
     );
 }
@@ -809,13 +812,13 @@ function enqueuePaperSynopsisJob({ db, jobKey, serverConfig, fetchImpl, cache, l
 async function getOrEnqueuePaperSynopsis({
     db, article, provider = 'auto', serverConfig, fetchImpl, cache, logger,
     topic = '', trainingStage = null, userId = null,
-    forceSync = false, sessionId = null, log = null, lineage = null,
+    forceSync = false, sessionId = null, log = null, lineage = null, synopsisStyleArmId = null,
 }) {
     const { provider: selectedProvider, model: selectedModel } = resolveProvider({ provider }, serverConfig);
     if (!selectedProvider) {
         return { status: 'failed', jobKey: null, errorMessage: 'No AI provider configured' };
     }
-    const jobKey = paperSynopsisJobKey(article, selectedModel, trainingStage, userId);
+    const jobKey = paperSynopsisJobKey(article, selectedModel, trainingStage, userId, synopsisStyleArmId);
     // forceSync (or no durable job store): always run inline and return the result —
     // callers do not need to poll GET /api/ai/jobs/:jobKey.
     if (forceSync || !hasDurableJobStore(db)) {
@@ -834,6 +837,7 @@ async function getOrEnqueuePaperSynopsis({
                 sessionId,
                 log: log || logger,
                 lineage,
+                synopsisStyleArmId,
             });
             return { status: 'completed', jobKey, ...result };
         } catch (err) {
@@ -858,7 +862,7 @@ async function getOrEnqueuePaperSynopsis({
         jobType: 'paper_synopsis',
         topic: topic || null,
         inputHash: stableHash({ jobKey, title: article?.title, trainingStage }),
-        inputPayload: { article, provider, topic, trainingStage, userId, lineage },
+        inputPayload: { article, provider, topic, trainingStage, userId, lineage, synopsisStyleArmId },
         userId: userId || null,
         provider: selectedProvider,
         model: selectedModel,

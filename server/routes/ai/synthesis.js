@@ -20,6 +20,7 @@ const {
     invalidateStoredPaperSynopsis,
     findReusableStoredSynopsis,
 } = require('../../services/paperSynopsisCore');
+const { dropCompletedSynopsisJobs } = require('../../services/ai/synopsisJobInvalidation');
 const { recordBanditReward } = require('../../services/personalizationBanditService');
 const {
     synopsisFeedbackReward,
@@ -296,7 +297,7 @@ function registerSynthesisRoutes(app, {
     // Queue by default; explicit async=false retains the synchronous API contract.
     // ─────────────────────────────────────────────────────────────────
     app.post('/api/ai/synopsis', limitBodySize(512 * 1024), requireJson, requireAiAuth, requirePaidFeature('aiSynthesis'), rateLimit(20, 60), validateBody(schemas.synopsis), async (req, res) => {
-        const { article: requestedArticle, provider = 'auto', async: asyncJob, topic = '', trainingStage: requestedTrainingStage = null, evidenceSnapshotId = null } = req.body;
+        const { article: requestedArticle, provider = 'auto', async: asyncJob, topic = '', trainingStage: requestedTrainingStage = null, evidenceSnapshotId = null, synopsisStyleArmId = null } = req.body;
         try {
             // Lineage: when the request names a search snapshot, its stored text is authoritative
             // over the client's copy. No snapshot is 'unlinked'; a bad one is 'invalid', never linked.
@@ -337,6 +338,7 @@ function registerSynthesisRoutes(app, {
                 sessionId: req.sessionId,
                 log: req.log,
                 lineage,
+                synopsisStyleArmId,
             });
             if (out.status === 'failed') {
                 const status = /No AI service|No AI provider/.test(out.errorMessage || '') ? 503 : 500;
@@ -390,6 +392,10 @@ function registerSynthesisRoutes(app, {
                 });
             }
             if (type === 'not_helpful') {
+                // The finished job would otherwise hand the rejected summary straight back.
+                await dropCompletedSynopsisJobs({ db, cache, articleId: uid }).catch((err) => {
+                    logger.warn({ err, articleUid: uid }, 'synopsis job invalidation failed');
+                });
                 if (article) {
                     await invalidatePaperSynopsisCache({
                         cache,
@@ -397,6 +403,8 @@ function registerSynthesisRoutes(app, {
                         selectedModel: model,
                         trainingStage,
                         synopsisStyleArmId: banditMeta?.policyType === 'synopsis_style' ? banditMeta.armId : null,
+                        db,
+                        userId: req.user?.id || null,
                     }).catch((err) => {
                         logger.warn({ err, articleUid: uid }, 'synopsis cache invalidation failed');
                         return false;

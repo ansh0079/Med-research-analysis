@@ -187,16 +187,16 @@ describe('per-style-arm storage', () => {
         expect(paperTeachingObjectKey('pmid-1', 'pico_structured')).toBe('paper:pmid-1:style:pico_structured');
     });
 
-    test('the default arm is fetched by article, not by arm key', async () => {
+    test('the default arm is fetched by its own key, not "latest for the article"', async () => {
         const db = {
             get: jest.fn().mockResolvedValue({ contract_version: 2 }),
-            getTeachingObjectForArticle: jest.fn().mockResolvedValue(storedSynopsis()),
-            getTeachingObjectByKey: jest.fn().mockResolvedValue(null),
+            getTeachingObjectForArticle: jest.fn().mockResolvedValue(null),
+            getTeachingObjectByKey: jest.fn().mockResolvedValue(storedSynopsis()),
         };
         const result = await findReusableStoredSynopsis(db, 'pmid-1', { now: NOW, styleArm: DEFAULT_SYNOPSIS_STYLE_ARM });
         expect(result).toBeTruthy();
-        expect(db.getTeachingObjectForArticle).toHaveBeenCalledWith('pmid-1');
-        expect(db.getTeachingObjectByKey).not.toHaveBeenCalled();
+        expect(db.getTeachingObjectByKey).toHaveBeenCalledWith('paper:pmid-1');
+        expect(db.getTeachingObjectForArticle).not.toHaveBeenCalled();
     });
 
     test('an experiment arm is fetched by its own key', async () => {

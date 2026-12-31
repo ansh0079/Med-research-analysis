@@ -82,3 +82,10 @@ test('short names read the longer topic, and unrelated names stay empty', async 
     await getConfirmedDocumentsForTopic(db, 'urticaria');
     expect(asked).toEqual(['urticaria']);
 });
+
+test('confirmed documents without a PMID are not merged into one', async () => {
+    const rows = [{ id: 1, pmid: null, title: 'First' }, { id: 2, pmid: null, title: 'Second' }, { id: 3, pmid: '9' }, { id: 4, pmid: '9' }];
+    const db = { normalizeTopic: (t) => String(t).toLowerCase(), all: jest.fn().mockImplementation(async (sql) => (/topic_documents/.test(sql) && /confirmed/.test(sql) ? rows : [])) };
+    const docs = await getConfirmedDocumentsForTopic(db, 'Sepsis');
+    expect(docs.map((d) => d.id)).toEqual([1, 2, 3]);
+});
