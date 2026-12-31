@@ -67,7 +67,11 @@ async function getConfirmedDocumentsForTopic(db, topic) {
         keys,
     );
     const seen = new Set();
-    return rows.map(mapRow).filter((doc) => (seen.has(doc.pmid) ? false : seen.add(doc.pmid)));
+    return rows.map(mapRow).filter((doc) => {
+        // Without a PMID there is nothing to match on, so each row is its own document.
+        const key = doc.pmid || `row:${doc.id}`;
+        return seen.has(key) ? false : seen.add(key);
+    });
 }
 
 /** Admin listing across all states. */

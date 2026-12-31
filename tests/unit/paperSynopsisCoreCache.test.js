@@ -7,11 +7,16 @@ const {
 } = require('../../server/services/paperSynopsisCore');
 
 describe('paperSynopsisCore cache personalization', () => {
-    test('only user-scope synopsis style arms add a cache suffix', () => {
+    test('a non-default style never shares the default style\'s cache entry', () => {
+        expect(synopsisStyleCacheSuffix({
+            armId: 'bottom_line_first',
+            scopeKey: 'global',
+        })).toBe('');
+
         expect(synopsisStyleCacheSuffix({
             armId: 'teaching_points',
             scopeKey: 'global',
-        })).toBe('');
+        })).toBe(':sa:teaching_points');
 
         expect(synopsisStyleCacheSuffix({
             armId: 'teaching_points',
