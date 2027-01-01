@@ -37,6 +37,8 @@ export const AgentMentorPanel: React.FC<AgentMentorPanelProps> = ({
   onAgentGuidanceChange,
 }) => {
   const [open, setOpen] = React.useState(false);
+  const [showAllPoints, setShowAllPoints] = React.useState(false);
+  React.useEffect(() => { setShowAllPoints(false); }, [agentGuidance.topic]);
   const [linkedDocs, setLinkedDocs] = React.useState<LinkedTopicDocument[]>([]);
   React.useEffect(() => {
     let cancelled = false;
@@ -270,7 +272,7 @@ export const AgentMentorPanel: React.FC<AgentMentorPanelProps> = ({
         <div>
           <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">Key Teaching Points</p>
           <ul className="space-y-1.5">
-            {agentGuidance.teachingPoints.slice(0, 4).map((tp, i) => {
+            {(showAllPoints ? agentGuidance.teachingPoints : agentGuidance.teachingPoints.slice(0, 4)).map((tp, i) => {
               const anchored = (agentGuidance.verifiedAnchors || []).some((a) => (a.text || '').trim() === (tp.claim || '').trim());
               return (
                 <li key={i} className="flex gap-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed items-start">
@@ -307,6 +309,16 @@ export const AgentMentorPanel: React.FC<AgentMentorPanelProps> = ({
               );
             })}
           </ul>
+          {agentGuidance.teachingPoints.length > 4 && (
+            <button
+              type="button"
+              onClick={() => setShowAllPoints((v) => !v)}
+              aria-expanded={showAllPoints}
+              className="mt-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
+            >
+              {showAllPoints ? 'Show fewer' : `Show all ${agentGuidance.teachingPoints.length} points`}
+            </button>
+          )}
         </div>
       )}
     </div>

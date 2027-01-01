@@ -12,8 +12,9 @@ function createSearchTopicHelpers({ db, logger, serverConfig }) {
         const seminalPapers = Array.isArray(k.seminalPapers) ? k.seminalPapers.slice(0, 5) : [];
         // Support both field names: buildTopicKnowledgePrompt uses teachingPoints,
         // buildSeminalKnowledgeExtractionPrompt uses coreTeachingPoints.
-        const teachingPoints = Array.isArray(k.teachingPoints) ? k.teachingPoints.slice(0, 5)
-            : Array.isArray(k.coreTeachingPoints) ? k.coreTeachingPoints.slice(0, 5) : [];
+        // The full list: a topic synopsis must show every recommendation it holds.
+        const teachingPoints = Array.isArray(k.teachingPoints) ? k.teachingPoints
+            : Array.isArray(k.coreTeachingPoints) ? k.coreTeachingPoints : [];
         const verifiedAnchors = Array.isArray(k.verifiedAnchors) ? k.verifiedAnchors : [];
         return {
             topic: topicKnowledge.topic,
