@@ -1,6 +1,7 @@
 'use strict';
 
 const { PINNED_MODELS } = require('../../services/aiService');
+const { resolveProvider } = require('../../utils/aiProvider');
 
 const VALID_FEEDBACK = ['too_basic', 'too_complex', 'focus_mechanisms', 'focus_exam'];
 
@@ -28,6 +29,15 @@ function registerAiUtilRoutes(app, {
                 ],
             });
         }
+        if (serverConfig.keys.anthropic) {
+            providers.push({
+                id: 'claude',
+                name: 'Anthropic Claude',
+                models: [
+                    { id: PINNED_MODELS.claude, name: 'Claude Haiku 4.5' },
+                ],
+            });
+        }
         if (serverConfig.keys.mistral) {
             providers.push({
                 id: 'mistral',
@@ -40,7 +50,7 @@ function registerAiUtilRoutes(app, {
 
         res.json({
             providers,
-            default: serverConfig.keys.gemini ? 'gemini' : (serverConfig.keys.mistral ? 'mistral' : null),
+            default: resolveProvider({}, serverConfig).provider,
         });
     });
 

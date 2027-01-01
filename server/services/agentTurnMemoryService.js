@@ -135,7 +135,7 @@ function formatConversationForReflection(conversationHistory = [], maxTurns = 8)
 /**
  * Incrementally update rolling summary (cheap model).
  */
-async function mergeConversationSummary(ai, existingSummary, userMessage, assistantReply, topic, provider = 'gemini', model = 'gemini-2.5-flash-lite') {
+async function mergeConversationSummary(ai, existingSummary, userMessage, assistantReply, topic, provider = 'claude', model = 'claude-haiku-4-5-20251001') {
     const user = String(userMessage || '').slice(0, 600);
     const assistant = String(assistantReply || '').slice(0, 900);
     const prior = String(existingSummary || '').trim();
@@ -181,7 +181,7 @@ Return bullets only.`;
 /**
  * Extract structured learner snapshot from the latest turn.
  */
-async function extractTurnLearnerSnapshot(ai, userMessage, assistantReply, topic, provider = 'gemini', model = 'gemini-2.5-flash-lite') {
+async function extractTurnLearnerSnapshot(ai, userMessage, assistantReply, topic, provider = 'claude', model = 'claude-haiku-4-5-20251001') {
     const fallback = {
         focusAreas: [],
         misconceptions: [],
@@ -241,8 +241,8 @@ async function persistAgentTurnMemory({
     existingSnapshot = null,
     evidenceAnchors = [],
     metrics = null,
-    provider = 'gemini',
-    model = 'gemini-2.5-flash-lite',
+    provider = 'claude',
+    model = 'claude-haiku-4-5-20251001',
     minUserChars = Number(process.env.AGENT_TURN_MEMORY_MIN_USER_CHARS || 24),
     minAssistantChars = Number(process.env.AGENT_TURN_MEMORY_MIN_ASSISTANT_CHARS || 120),
 }) {
@@ -339,8 +339,8 @@ async function reflectOnAgentSession({
     learnerSnapshot = null,
     conversationHistory = [],
     sessionFeedback = null,
-    provider = 'gemini',
-    model = 'gemini-2.5-flash-lite',
+    provider = 'claude',
+    model = 'claude-haiku-4-5-20251001',
 }) {
     if (!db || !conversationId || !userId) return null;
     if (typeof db.updateAgentConversationMemory !== 'function') return null;

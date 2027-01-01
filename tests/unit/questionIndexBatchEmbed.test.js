@@ -1,50 +1,37 @@
 'use strict';
 
+jest.mock('@huggingface/transformers', () => ({
+    env: {},
+    pipeline: jest.fn(async () => {
+        // Each text becomes a unit vector pointing at its own length, so order can be checked.
+        const extractor = jest.fn(async (texts) => {
+            const data = new Float32Array(texts.length * 384);
+            texts.forEach((t, i) => { data[i * 384 + (t.length % 384)] = 1; });
+            return { dims: [texts.length, 384], data };
+        });
+        global.__extractor = extractor;
+        return extractor;
+    }),
+}));
+
 const { embedBatch, EMBEDDING_DIM } = require('../../server/services/questionIndex/batchEmbed');
+const { generateEmbedding } = require('../../server/embeddings');
 
-const vector = (seed) => Array.from({ length: EMBEDDING_DIM }, (_, i) => (i === seed % EMBEDDING_DIM ? 3 : 0.1));
-const okResponse = (n, offset = 0) => ({ ok: true, status: 200, json: async () => ({ embeddings: Array.from({ length: n }, (_, i) => ({ values: vector(offset + i) })) }) });
-const failResponse = (status) => ({ ok: false, status, text: async () => 'busy', json: async () => ({}) });
-
-describe('batch embeddings for the index', () => {
-    test('one request per batch, results in order and unit length', async () => {
-        const fetchImpl = jest.fn(async (_url, init) => okResponse(JSON.parse(init.body).requests.length));
-        const out = await embedBatch(Array.from({ length: 250 }, (_, i) => `text ${i}`), { geminiKey: 'k', fetchImpl, batchSize: 100, sleep: async () => {} });
-        expect(fetchImpl).toHaveBeenCalledTimes(3);
-        expect(out).toHaveLength(250);
-        const norm = Math.sqrt(out[0].reduce((s, x) => s + x * x, 0));
-        expect(norm).toBeCloseTo(1, 5);
-        const body = JSON.parse(fetchImpl.mock.calls[0][1].body);
-        expect(body.requests[0]).toMatchObject({ outputDimensionality: EMBEDDING_DIM });
-        expect(fetchImpl.mock.calls[0][1].headers['x-api-key'] || fetchImpl.mock.calls[0][1].headers['x-goog-api-key']).toBe('k');
+describe('local embeddings', () => {
+    test('texts are embedded in batches, in order', async () => {
+        const texts = Array.from({ length: 70 }, (_, i) => 'x'.repeat(i + 1));
+        const progress = jest.fn();
+        const out = await embedBatch(texts, { batchSize: 32, onProgress: progress });
+        expect(global.__extractor).toHaveBeenCalledTimes(3);
+        expect(out).toHaveLength(70);
+        expect(out[69][70]).toBe(1);
+        expect(out[0]).toHaveLength(EMBEDDING_DIM);
+        expect(progress).toHaveBeenLastCalledWith(70, 70);
     });
 
-    test('a throttled batch is retried with a wait, then succeeds', async () => {
-        const sleep = jest.fn(async () => {});
-        const fetchImpl = jest.fn().mockResolvedValueOnce(failResponse(429)).mockResolvedValueOnce(failResponse(503)).mockResolvedValue(okResponse(2));
-        const out = await embedBatch(['a', 'b'], { geminiKey: 'k', fetchImpl, sleep });
-        expect(out).toHaveLength(2);
-        expect(fetchImpl).toHaveBeenCalledTimes(3);
-        expect(sleep).toHaveBeenCalledTimes(2);
-    });
-
-    test('a persistent failure throws rather than returning a partial index', async () => {
-        const fetchImpl = jest.fn(async () => failResponse(500));
-        await expect(embedBatch(['a'], { geminiKey: 'k', fetchImpl, sleep: async () => {}, maxAttempts: 2 })).rejects.toThrow(/500/);
-    });
-
-    test('a non-retryable error fails at once, and a wrong-sized reply is rejected', async () => {
-        const fetchImpl = jest.fn(async () => failResponse(400));
-        await expect(embedBatch(['a'], { geminiKey: 'k', fetchImpl, sleep: async () => {} })).rejects.toThrow(/400/);
-        expect(fetchImpl).toHaveBeenCalledTimes(1);
-        const short = jest.fn(async () => okResponse(1));
-        await expect(embedBatch(['a', 'b'], { geminiKey: 'k', fetchImpl: short })).rejects.toThrow(/1 embeddings for 2/);
-    });
-
-    test('no key is an error, not a silent no-op', async () => {
-        const saved = { a: process.env.GEMINI_API_KEY, b: process.env.GEMINI_KEY };
-        delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_KEY;
-        try { await expect(embedBatch(['a'], { geminiKey: undefined })).rejects.toThrow(/GEMINI_API_KEY/); }
-        finally { if (saved.a) process.env.GEMINI_API_KEY = saved.a; if (saved.b) process.env.GEMINI_KEY = saved.b; }
+    test('a single text needs no API key and returns a plain array', async () => {
+        const vector = await generateEmbedding('abc');
+        expect(Array.isArray(vector)).toBe(true);
+        expect(vector[3]).toBe(1);
     });
 });

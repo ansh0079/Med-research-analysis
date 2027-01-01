@@ -1,6 +1,6 @@
 /**
  * Embedding generation for articles_cache (384-dim, matching the pgvector column).
- * Set EMBEDDING_PROVIDER=gemini | openai (default: gemini)
+ * Set EMBEDDING_PROVIDER=local | openai (default: local, computed on this server by localEmbeddings.js)
  *
  * IMPORTANT: there is deliberately no automatic cross-provider fallback.
  * Vectors from different embedding models occupy different spaces, so a cosine
@@ -11,6 +11,8 @@
  * re-indexing everything already stored.
  */
 const fetch = globalThis.fetch;
+
+const { embedLocalBatch } = require('./localEmbeddings');
 
 const EMBEDDING_DIM = 384;
 
@@ -52,60 +54,18 @@ async function embedOpenAI(text, openaiKey) {
 }
 
 /**
- * Gemini embeddings, truncated to EMBEDDING_DIM via outputDimensionality so the
- * vector fits the existing pgvector column without a schema migration.
- *
- * Replaces the previous HuggingFace provider: api-inference.huggingface.co was
- * retired and no longer resolves (ENOTFOUND), producing 282 failed embedding
- * calls in one day on production while silently degrading every search to
- * keyword-only. Gemini needs no new credential -- the same key already used for
- * generation works -- and supports 384 dimensions natively.
- */
-async function embedGemini(text, geminiKey) {
-    if (!geminiKey) {
-        throw new Error('GEMINI_API_KEY is required for Gemini embeddings');
-    }
-    const model = process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001';
-    const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:embedContent`,
-        {
-            method: 'POST',
-            headers: {
-                'x-goog-api-key': geminiKey,
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                model: `models/${model}`,
-                content: { parts: [{ text: String(text).slice(0, 8000) }] },
-                outputDimensionality: EMBEDDING_DIM,
-            }),
-        }
-    );
-    if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`Gemini embeddings failed: ${res.status} ${errText.slice(0, 200)}`);
-    }
-    const data = await res.json();
-    const arr = data.embedding?.values;
-    if (!Array.isArray(arr) || arr.length !== EMBEDDING_DIM) {
-        throw new Error(`Gemini returned unexpected embedding size: expected ${EMBEDDING_DIM}, got ${arr?.length}`);
-    }
-    return normalizeL2(arr);
-}
-
-/**
  * @param {string} text
- * @param {{ openaiKey?: string, geminiKey?: string }=} keys
+ * @param {{ openaiKey?: string }=} keys
  * @returns {Promise<number[]>}
  */
 async function generateEmbedding(text, keys = {}) {
-    const provider = process.env.EMBEDDING_PROVIDER || 'gemini';
+    const provider = process.env.EMBEDDING_PROVIDER || 'local';
     if (provider === 'openai') {
         const key = keys.openaiKey || process.env.OPENAI_KEY || process.env.OPENAI_API_KEY;
         return embedOpenAI(text, key);
     }
-    const geminiKey = keys.geminiKey || process.env.GEMINI_API_KEY || process.env.GEMINI_KEY;
-    return embedGemini(text, geminiKey);
+    const [vector] = await embedLocalBatch([text]);
+    return Array.from(vector);
 }
 
 function articleToEmbedText(article) {

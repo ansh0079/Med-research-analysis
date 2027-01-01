@@ -482,7 +482,7 @@ function createQuizGenerationService({ db, serverConfig, ai, mcqValidator, logge
 
         if (!selectedProvider) {
             return response({
-                error: 'Claim-anchored quiz requires GEMINI_API_KEY or MISTRAL_API_KEY.',
+                error: 'Claim-anchored quiz requires ANTHROPIC_API_KEY or MISTRAL_API_KEY.',
                 code: 'CLAIMS_REQUIRED',
             }, 503);
         }
@@ -810,7 +810,7 @@ function createQuizGenerationService({ db, serverConfig, ai, mcqValidator, logge
 
         const { provider: selectedProvider, model: initialQuizModel } = resolveProvider({}, serverConfig);
         if (!selectedProvider) {
-            return response({ error: 'No AI provider configured. Add GEMINI_API_KEY or MISTRAL_API_KEY to .env' }, 503);
+            return response({ error: 'No AI provider configured. Add ANTHROPIC_API_KEY or MISTRAL_API_KEY to .env' }, 503);
         }
 
         const batchDescriptor = buildQuizBatchDescriptor({

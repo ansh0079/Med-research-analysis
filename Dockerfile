@@ -9,16 +9,16 @@
 # ==========================================
 
 # ---- Build stage ----
-FROM node:22-alpine AS builder
+FROM node:22-bookworm-slim AS builder
 
 WORKDIR /app
 
 # better-sqlite3 (a devDependency — tests and the sqlite-migration script only)
 # carries a binding.gyp, so this stage's full `npm ci` compiles it from source;
 # older npm does that even though the package bundles prebuilt binaries.
-# Alpine has no toolchain by default, and the build failed here (2026-10-02).
+# The slim image has no toolchain by default, and the build failed here (2026-10-02).
 # The production stage installs with --omit=dev, so this never ships.
-RUN apk add --no-cache python3 make g++
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 
 # Build-time args for VITE_ vars (baked into the frontend bundle by Vite)
 ARG VITE_SENTRY_DSN
@@ -43,7 +43,7 @@ COPY . .
 RUN npm run build
 
 # ---- Dependencies stage ----
-FROM node:22-alpine AS dependencies
+FROM node:22-bookworm-slim AS dependencies
 
 WORKDIR /app
 
@@ -51,14 +51,15 @@ COPY package*.json ./
 RUN (npm ci --prefer-offline --no-audit --no-fund --omit=dev || npm install --prefer-offline --no-audit --no-fund --omit=dev) && npm cache clean --force
 
 # ---- Production stage ----
-FROM node:22-alpine AS app
+# Debian, not Alpine: the local embedding model's runtime (onnxruntime) has no musl build.
+FROM node:22-bookworm-slim AS app
 
 # Install dumb-init for proper signal handling
-RUN apk add --no-cache dumb-init
+RUN apt-get update && apt-get install -y --no-install-recommends dumb-init ca-certificates && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nodejs -u 1001 -G nodejs
+RUN groupadd --system --gid 1001 nodejs && \
+    useradd --system --uid 1001 --gid nodejs nodejs
 
 WORKDIR /app
 
@@ -83,6 +84,10 @@ COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/tools ./tools
 # Topic mentor drafts and synopses for clinical curriculum ingestion
 COPY --from=builder /app/topic-drafts ./topic-drafts
+
+# Bake the embedding model into the image, so the running server downloads nothing
+ENV EMBEDDING_MODEL_DIR=/app/models
+RUN node server/scripts/fetchEmbeddingModel.js
 
 # Fix ownership
 RUN chown -R nodejs:nodejs /app

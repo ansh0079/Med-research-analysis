@@ -362,6 +362,10 @@ function createAiService({ serverConfig, fetchImpl = fetch, onLlmCall = null }) 
                         const data = JSON.parse(payload);
                         if (data.type === 'content_block_delta' && data.delta?.type === 'text_delta') {
                             yield data.delta.text;
+                        } else if (data.type === 'message_delta' && data.delta?.stop_reason === 'max_tokens') {
+                            // The text is already on screen, so say it is incomplete.
+                            logger.warn({ model, maxOutputTokens }, 'Claude stream stopped at the length limit');
+                            yield '\n\n[Answer cut off at the length limit]';
                         } else if (data.type === 'error') {
                             throw new Error(`Claude stream error: ${data.error?.message || 'unknown'}`);
                         }

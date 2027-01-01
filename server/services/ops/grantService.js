@@ -81,6 +81,8 @@ async function generateGrantSection(researchQuestion, articles, citationStyle, a
   let rawText;
   if (keys.gemini) {
     rawText = await aiService.callGemini(prompt, PINNED_MODELS.geminiQuality);
+  } else if (keys.anthropic) {
+    rawText = await aiService.callClaude(prompt, PINNED_MODELS.claude);
   } else if (keys.mistral) {
     rawText = await aiService.callMistralAI(prompt, PINNED_MODELS.mistral);
   } else {

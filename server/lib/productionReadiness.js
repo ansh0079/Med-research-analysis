@@ -101,9 +101,9 @@ function checkPgSsl(warnings) {
 }
 
 function checkLlm(errors) {
-    const hasLlm = ['GEMINI_API_KEY', 'MISTRAL_API_KEY', 'ANTHROPIC_API_KEY'].some((key) => env(key));
+    const hasLlm = ['MISTRAL_API_KEY', 'ANTHROPIC_API_KEY'].some((key) => env(key));
     if (!hasLlm) {
-        errors.push('At least one LLM API key is required (GEMINI_API_KEY, MISTRAL_API_KEY, or ANTHROPIC_API_KEY)');
+        errors.push('At least one LLM API key is required (MISTRAL_API_KEY or ANTHROPIC_API_KEY)');
     }
 }
 

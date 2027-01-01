@@ -2,7 +2,7 @@
 
 const { filterAvailableProviders } = require('../ai/providerHealth');
 const { extractJsonObject } = require('../../utils/parseJson');
-const { resolvePinnedModel } = require('../../utils/aiProvider');
+const { resolveProvider, resolvePinnedModel } = require('../../utils/aiProvider');
 
 function isCrossCheckEnabled() {
     return String(process.env.MCQ_VALIDATION_CROSS_CHECK || 'true').toLowerCase() !== 'false';
@@ -322,7 +322,7 @@ ${JSON.stringify(compact)}`;
             logger?.warn?.({ topic, issues: citationCheck.issues }, 'MCQ batch contains orphaned source citations');
         }
 
-        const primaryProvider = provider || 'gemini';
+        const primaryProvider = provider || resolveProvider({}, serverConfig).provider || 'claude';
         let primary;
         try {
             primary = await runPrimaryReview({

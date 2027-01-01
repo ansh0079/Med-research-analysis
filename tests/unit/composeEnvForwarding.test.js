@@ -13,7 +13,7 @@ const root = path.join(__dirname, '../..');
 const compose = yaml.parse(fs.readFileSync(path.join(root, 'docker-compose.hetzner.yml'), 'utf8'));
 const configSource = fs.readFileSync(path.join(root, 'config.js'), 'utf8');
 
-// No OpenAI key is provisioned on the server (embeddings use Gemini), so it is not forwarded.
+// No OpenAI key is provisioned on the server (embeddings are computed on the server), so it is not forwarded.
 const NOT_FORWARDED_ON_PURPOSE = ['OPENAI_KEY | OPENAI_API_KEY'];
 
 /** [[ALIAS_A, ALIAS_B], ...] for each getter in config.js's `keys` block (and only that block). */
@@ -56,7 +56,7 @@ describe('compose forwards the keys the app reads', () => {
 
     test('the search keys are among those found, so the check is not vacuous', () => {
         const flat = keyGroups().flat();
-        for (const name of ['SEMANTIC_SCHOLAR_KEY', 'OPENALEX_KEY', 'GEMINI_API_KEY', 'NCBI_API_KEY']) expect(flat).toContain(name);
+        for (const name of ['SEMANTIC_SCHOLAR_KEY', 'OPENALEX_KEY', 'ANTHROPIC_API_KEY', 'NCBI_API_KEY']) expect(flat).toContain(name);
     });
 });
 

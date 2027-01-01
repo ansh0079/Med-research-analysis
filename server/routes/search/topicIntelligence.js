@@ -4,6 +4,7 @@ const { buildEvidenceMap } = require('../../services/teachingObjectService');
 const { kickGuidelineDiscoveryIfEmpty } = require('../../services/guidelineService');
 const { getSharedAiService } = require('../../services/aiService');
 const { safeFetch } = require('../../utils/fetch');
+const { resolveProvider } = require('../../utils/aiProvider');
 
 function createSearchTopicHelpers({ db, logger, serverConfig }) {
     function buildAgentGuidance(topicKnowledge) {
@@ -156,7 +157,7 @@ function createSearchTopicHelpers({ db, logger, serverConfig }) {
                 canGenerateCase: evidenceBouquet.length > 0,
                 canExportBrief: evidenceBouquet.length > 0,
                 canSaveTopic: Boolean(topic),
-                canGenerateConsensusSynopsis: evidenceBouquet.length > 0 && Boolean(serverConfig.keys.gemini),
+                canGenerateConsensusSynopsis: evidenceBouquet.length > 0 && Boolean(resolveProvider({}, serverConfig).provider),
             },
         };
 

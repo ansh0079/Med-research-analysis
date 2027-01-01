@@ -103,7 +103,8 @@ async function scoreClaimSourceRelevance(claimText, article, {
     threshold = DEFAULT_THRESHOLD,
 } = {}) {
     const keyword = scoreClaimSourceRelevanceSync(claimText, article, { threshold });
-    if (!keys || (!keys.openaiKey && !keys.geminiKey && !keys.openai && !keys.gemini)) {
+    // The local model needs no key; passing `keys` at all is how a caller asks for the embedding check.
+    if (!keys) {
         return keyword;
     }
 
@@ -111,7 +112,6 @@ async function scoreClaimSourceRelevance(claimText, article, {
         const { generateEmbedding, articleToEmbedText } = require('../embeddings');
         const embedKeys = {
             openaiKey: keys.openaiKey || keys.openai || null,
-            geminiKey: keys.geminiKey || keys.gemini || null,
         };
         const evidenceForEmbed = articleEvidenceText(article) || articleToEmbedText(article);
         const [claimEmb, articleEmb] = await Promise.all([

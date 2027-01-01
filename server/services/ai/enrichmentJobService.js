@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { resolveProvider } = require('../../utils/aiProvider');
 const { aiGenerationQueue } = require('../jobQueue');
 const { enqueueAiGenerationJobIfClaimed } = require('../aiGenerationJobEnqueue');
 
@@ -105,7 +106,7 @@ async function getOrEnqueueTopicSeed({ db, topic, articles = [], serverConfig, f
                 year: a.year || null,
             })),
         },
-        provider: serverConfig?.keys?.gemini ? 'gemini' : serverConfig?.keys?.mistral ? 'mistral' : null,
+        provider: resolveProvider({}, serverConfig || {}).provider,
     }).catch((err) => {
         logger?.warn?.({ err, jobKey }, 'createAiGenerationJob failed for topic seed');
         return null;
@@ -176,7 +177,7 @@ async function getOrEnqueueTopicEvolution({
                 year: a.year || null,
             })),
         },
-        provider: serverConfig?.keys?.gemini ? 'gemini' : serverConfig?.keys?.mistral ? 'mistral' : null,
+        provider: resolveProvider({}, serverConfig || {}).provider,
     }).catch((err) => {
         logger?.warn?.({ err, jobKey }, 'createAiGenerationJob failed for topic evolution');
         return null;
