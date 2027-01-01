@@ -51,6 +51,9 @@ function articleRowForTopicActions(a: Article, searchId?: string | number | null
   };
 }
 
+// Quiz generation takes only the lead points (the request schema caps the list).
+const QUIZ_TEACHING_POINTS = 5;
+
 export interface WorkflowContextDeps {
   currentQuery: string;
   top5Articles: Article[];
@@ -120,7 +123,7 @@ export function useWorkflowContext({
         topic: currentQuery,
         difficulty,
         articles: top5Articles.map((article, index) => articleRowForTopicActions(article, searchId, index + 1)),
-        teachingPoints: agentGuidance?.teachingPoints || [],
+        teachingPoints: (agentGuidance?.teachingPoints || []).slice(0, QUIZ_TEACHING_POINTS),
         mcqAngles: agentGuidance?.mcqAngles || [],
         workflow: getWorkflowContext(),
       }));
@@ -145,7 +148,7 @@ export function useWorkflowContext({
           topic: currentQuery,
           difficulty,
           articles: top5Articles.map((article, index) => articleRowForTopicActions(article, searchId, index + 1)),
-          teachingPoints: agentGuidance?.teachingPoints || [],
+          teachingPoints: (agentGuidance?.teachingPoints || []).slice(0, QUIZ_TEACHING_POINTS),
           mcqAngles: agentGuidance?.mcqAngles || [],
         }));
       } catch {
