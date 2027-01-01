@@ -40,7 +40,6 @@ const serverConfig = {
     },
     keys: {
         get mistral() { return process.env.MISTRAL_API_KEY; },
-        get gemini() { return process.env.GEMINI_API_KEY; },
         get semantic() { return process.env.SEMANTIC_SCHOLAR_KEY || process.env.SEMANTIC_SCHOLAR_API_KEY; },
         get openalex() { return process.env.OPENALEX_KEY; },
         get openai() { return process.env.OPENAI_KEY || process.env.OPENAI_API_KEY; },

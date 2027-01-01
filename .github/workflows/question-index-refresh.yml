@@ -8,8 +8,8 @@ on:
         required: false
         default: false
         type: boolean
-  schedule:
-    - cron: '20 3 * * *'
+  # Nightly schedule paused: the similarity cut-offs in questionIndex/classify.js were tuned for the old
+  # embedding model. Restore it (cron: '20 3 * * *') once they are re-tuned from a dry run.
 
 # Share the deploy's group so a deploy never recreates the web container underneath a rebuild (a manual
 # run on 2026-10-03 was killed that way, exit 137), and the two queue instead of overlapping.

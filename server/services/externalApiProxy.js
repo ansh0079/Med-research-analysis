@@ -430,6 +430,10 @@ function buildProxyService({ serverConfig, fetchImpl, cache = null, telemetry = 
     const data = await res.json();
     reportProviderUsage({ inputTokens: data.usage?.input_tokens, outputTokens: data.usage?.output_tokens });
     const text = data.content?.[0]?.text || '';
+    // A reply cut off at the length limit must not pass as a complete answer.
+    if (data.stop_reason === 'max_tokens') {
+      throw new Error(`Anthropic stopped early (stop_reason: max_tokens); returned ${text.length} chars against max_tokens ${maxOutputTokens}`);
+    }
     return jsonMode ? '{' + text : (text || 'No response');
   }
 

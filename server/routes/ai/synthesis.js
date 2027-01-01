@@ -194,7 +194,7 @@ function registerSynthesisRoutes(app, {
 
             const { provider: selectedProvider, model: selectedModel } = resolveProvider({ provider }, serverConfig);
             if (!selectedProvider) {
-                sendSSE(res, 'error', { message: 'No AI provider configured. Add GEMINI_API_KEY to .env' });
+                sendSSE(res, 'error', { message: 'No AI provider configured. Add ANTHROPIC_API_KEY to .env' });
                 return res.end();
             }
 

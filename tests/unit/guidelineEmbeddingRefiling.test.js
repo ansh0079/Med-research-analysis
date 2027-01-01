@@ -267,16 +267,6 @@ describe('backfillGuidelineRefiling', () => {
         expect(results.map((g) => g.id)).not.toContain(30);
     });
 
-    it('skips cleanly when no embedding key or injectable embedFn is available', async () => {
-        const db = makeDb([KDIGO_CONTRAST_ROW]);
-        const outcome = await backfillGuidelineRefiling({
-            db, serverConfig: { keys: {} },
-            options: {},
-            log: { warn: jest.fn() },
-        });
-        expect(outcome.skipped).toBe('no_embedding_key');
-    });
-
     it('textHash changes when the recommendation text changes', () => {
         expect(textHash('a')).not.toBe(textHash('b'));
         expect(textHash('a')).toBe(textHash('a'));

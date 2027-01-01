@@ -304,7 +304,7 @@ async function runPaperSynopsisGenerationInner({
 
     const providerCandidates = getProviderCandidates({ provider }, serverConfig);
     if (!providerCandidates.length) {
-        throw new Error('No AI service configured. Add GEMINI_API_KEY or MISTRAL_API_KEY.');
+        throw new Error('No AI service configured. Add ANTHROPIC_API_KEY or MISTRAL_API_KEY.');
     }
     const ai = getSharedAiService({ serverConfig, fetchImpl });
 

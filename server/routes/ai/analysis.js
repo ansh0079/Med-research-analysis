@@ -117,7 +117,7 @@ function registerAnalysisRoutes(app, {
 
             const candidates = getProviderCandidates({}, serverConfig);
             if (!candidates.length) {
-                return res.status(503).json({ error: 'No AI provider configured. Add GEMINI_API_KEY, ANTHROPIC_API_KEY, or MISTRAL_API_KEY to .env' });
+                return res.status(503).json({ error: 'No AI provider configured. Add ANTHROPIC_API_KEY or MISTRAL_API_KEY to .env' });
             }
             // Only used for the cache key and error reporting before a provider
             // actually answers; the response always reports whichever provider
@@ -183,7 +183,7 @@ function registerAnalysisRoutes(app, {
 
             const candidates = getProviderCandidates({}, serverConfig);
             if (!candidates.length) {
-                return res.status(503).json({ error: 'No AI provider configured. Add GEMINI_API_KEY, ANTHROPIC_API_KEY, or MISTRAL_API_KEY to .env' });
+                return res.status(503).json({ error: 'No AI provider configured. Add ANTHROPIC_API_KEY or MISTRAL_API_KEY to .env' });
             }
             let selectedModel = candidates[0].model;
 
@@ -265,7 +265,7 @@ function registerAnalysisRoutes(app, {
 
             const candidates = getProviderCandidates({}, serverConfig);
             if (!candidates.length) {
-                return res.status(503).json({ error: 'No AI provider configured. Add GEMINI_API_KEY, ANTHROPIC_API_KEY, or MISTRAL_API_KEY to .env' });
+                return res.status(503).json({ error: 'No AI provider configured. Add ANTHROPIC_API_KEY or MISTRAL_API_KEY to .env' });
             }
 
             const textHash = crypto.createHash('md5').update(text).digest('hex');

@@ -21,6 +21,9 @@ dist
 *.db-shm
 data/
 
+# Local embedding model cache (fetched during the image build)
+models/
+
 # Logs
 logs/
 *.log

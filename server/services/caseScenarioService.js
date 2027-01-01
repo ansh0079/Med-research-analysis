@@ -163,7 +163,7 @@ Return ONLY valid JSON:
 }`;
 }
 
-async function generateCaseScenario(ai, { topic, difficulty, userProfile, provider = 'gemini', model, guidelines = [] }) {
+async function generateCaseScenario(ai, { topic, difficulty, userProfile, provider = 'claude', model, guidelines = [] }) {
     return runWithLlmBudget(createBudgetForAction('case_generation'), async () => {
         const prompt = buildCaseScenarioPrompt(topic, difficulty, userProfile, guidelines);
 

@@ -601,7 +601,7 @@ async function runFullSynthesisGenerationInner({
 
     const providerCandidates = getProviderCandidates({ provider }, serverConfig);
     if (!providerCandidates.length) {
-        throw new Error('No AI provider configured. Add ANTHROPIC_API_KEY, GEMINI_API_KEY, or MISTRAL_API_KEY to .env');
+        throw new Error('No AI provider configured. Add ANTHROPIC_API_KEY or MISTRAL_API_KEY to .env');
     }
 
     let synthesisPayload = null;

@@ -63,9 +63,9 @@ const QUESTIONS = [
  * builds a fresh instance every call, so each test gets its own fetchImpl --
  * but keep the config per-test anyway to stay consistent with the sibling files.
  */
-const serverConfig = (keys = { gemini: 'test-gemini-key' }) => ({ keys });
+const serverConfig = (keys = { anthropic: 'test-anthropic-key' }) => ({ keys });
 
-function makeFetch({ payload = { questions: QUESTIONS }, finishReason = 'STOP', onCall } = {}) {
+function makeFetch({ payload = { questions: QUESTIONS }, finishReason = 'STOP', stopReason = 'end_turn', onCall } = {}) {
     const calls = [];
     const text = typeof payload === 'string' ? payload : JSON.stringify(payload);
     const fetchImpl = async (url, options = {}) => {
@@ -82,7 +82,9 @@ function makeFetch({ payload = { questions: QUESTIONS }, finishReason = 'STOP', 
             return res({ candidates: [{ finishReason, content: { parts: [{ text }] } }] });
         }
         if (u.includes('api.anthropic.com')) {
-            return res({ content: [{ text }], stop_reason: 'end_turn' });
+            // In JSON mode the request ends with a prefilled "{" and the reply continues from it.
+            const prefilled = JSON.parse(options.body).messages.at(-1).content === '{';
+            return res({ content: [{ text: prefilled ? text.replace(/^[{]/, '') : text }], stop_reason: stopReason });
         }
         return res({}, false, 503);
     };
@@ -156,7 +158,7 @@ describe('MCQ generation pipeline (real modules, stubbed network)', () => {
         // and the call silently falls back to the 30s default.
         let seen = null;
         const { fetchImpl } = makeFetch({
-            onCall: (url, options) => { if (url.includes('generativelanguage')) seen = options; },
+            onCall: (url, options) => { if (url.includes('api.anthropic.com')) seen = options; },
         });
 
         await generateAndStoreMCQs(makeDb(), aiFor(fetchImpl), TOPIC, KNOWLEDGE, { sourceArticles: SOURCE_ARTICLES });
@@ -168,12 +170,12 @@ describe('MCQ generation pipeline (real modules, stubbed network)', () => {
     test('refuses a truncated response rather than storing a partial question set', async () => {
         const { fetchImpl } = makeFetch({
             payload: JSON.stringify({ questions: QUESTIONS }).slice(0, 150),
-            finishReason: 'MAX_TOKENS',
+            stopReason: 'max_tokens',
         });
         const db = makeDb();
 
         await expect(generateAndStoreMCQs(db, aiFor(fetchImpl), TOPIC, KNOWLEDGE, { sourceArticles: SOURCE_ARTICLES }))
-            .rejects.toThrow(/finishReason: MAX_TOKENS/);
+            .rejects.toThrow(/stop_reason: max_tokens/);
 
         expect(db.upserts).toHaveLength(0);
     });
@@ -203,7 +205,7 @@ describe('MCQ generation pipeline (real modules, stubbed network)', () => {
 
         expect(result.skipped).toBe(true);
         expect(db.upserts).toHaveLength(0);
-        expect(calls.filter((c) => c.url.includes('generativelanguage'))).toHaveLength(0);
+        expect(calls.filter((c) => c.url.includes('api.anthropic.com'))).toHaveLength(0);
     });
 
     test('regenerates when the existing set is old and low confidence', async () => {
@@ -299,7 +301,7 @@ describe('MCQ generation pipeline (real modules, stubbed network)', () => {
         const result = await generateAndStoreMCQs(db, aiFor(fetchImpl), TOPIC, KNOWLEDGE, { sourceArticles: SOURCE_ARTICLES });
 
         expect(result.count).toBeGreaterThan(0);
-        expect(result.provider).toBe('gemini');
+        expect(result.provider).toBe('claude');
     });
 
     test('records a confidence score reflecting the diversity actually achieved', async () => {

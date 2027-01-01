@@ -26,6 +26,7 @@ function registerAiExtraRoutes(app, { serverConfig, db, rateLimit, requireJson, 
                         ncbiKey: serverConfig.keys.ncbi,
                         ncbiEmail: serverConfig.keys.ncbiEmail,
                         gemini: serverConfig.keys.gemini,
+                        anthropic: serverConfig.keys.anthropic,
                         mistral: serverConfig.keys.mistral,
                     },
                     ai
@@ -51,7 +52,7 @@ function registerAiExtraRoutes(app, { serverConfig, db, rateLimit, requireJson, 
                 articles,
                 citationStyle,
                 ai,
-                { gemini: serverConfig.keys.gemini, mistral: serverConfig.keys.mistral }
+                { gemini: serverConfig.keys.gemini, anthropic: serverConfig.keys.anthropic, mistral: serverConfig.keys.mistral }
             );
 
             await db.logEvent('grant', req.sessionId, {

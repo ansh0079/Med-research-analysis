@@ -428,7 +428,7 @@ async function getOrEnqueueConsensusSynopsis({ db, topic, articles = [], serverC
                 limit: 8,
                 abstractLimit: 8,
             },
-            provider: serverConfig?.keys?.gemini ? 'gemini' : serverConfig?.keys?.mistral ? 'mistral' : null,
+            provider: resolveProvider({}, serverConfig || {}).provider,
         }).catch((err) => { logger.warn({ err }, 'createAiGenerationJob failed'); return null; });
         if (created?.inserted) enqueueConsensusJob({ db, jobKey: resolvedJobKey, serverConfig, fetchImpl, cache, logger });
     }
@@ -589,7 +589,7 @@ async function getOrEnqueueLiveClinicalAnswer({ db, topic, articles = [], guidel
             trainingStage,
             sessionDepth,
         },
-        provider: serverConfig?.keys?.gemini ? 'gemini' : serverConfig?.keys?.mistral ? 'mistral' : null,
+        provider: resolveProvider({}, serverConfig || {}).provider,
     }).catch((err) => { logger.warn({ err }, 'createAiGenerationJob failed'); return null; });
     if (createdLca?.inserted) enqueueLiveClinicalAnswerJob({ db, topic, articles, guidelines, previousQueries, trainingStage, sessionDepth, serverConfig, fetchImpl, cache, logger, jobKey: resolvedJobKey });
     return { status: 'queued', jobKey: resolvedJobKey, clinicalAnswer: null };
@@ -697,7 +697,7 @@ async function getOrEnqueueFullSynthesis({
             sessionDepth,
         },
         userId: userId || null,
-        provider: serverConfig?.keys?.gemini ? 'gemini' : serverConfig?.keys?.mistral ? 'mistral' : null,
+        provider: resolveProvider({}, serverConfig || {}).provider,
     }).catch((err) => { logger.warn({ err }, 'createAiGenerationJob failed'); return null; });
     if (createdSynth?.inserted) enqueueFullSynthesisJob({ db, jobKey, serverConfig, fetchImpl, cache, logger });
     return fullSynthesisPlaceholder({ topic, jobKey, status: 'queued' });
@@ -783,7 +783,7 @@ async function maybeEnqueueQuizPrefetch({
             provider,
         },
         userId: userId || null,
-        provider: serverConfig?.keys?.gemini ? 'gemini' : serverConfig?.keys?.mistral ? 'mistral' : serverConfig?.keys?.anthropic ? 'anthropic' : null,
+        provider: resolveProvider({}, serverConfig || {}).provider,
     }).catch((err) => {
         logger?.warn?.({ err, jobKey }, 'createAiGenerationJob failed for quiz prefetch');
         return null;

@@ -153,10 +153,6 @@ async function backfillGuidelineRefiling({ db, serverConfig, options = {}, log =
         outcome.skipped = 'no_db';
         return outcome;
     }
-    if (!getEmbeddingOptions(serverConfig || {}).geminiKey && !getEmbeddingOptions(serverConfig || {}).openaiKey && typeof options.embedFn !== 'function') {
-        outcome.skipped = 'no_embedding_key';
-        return outcome;
-    }
     const threshold = Math.min(0.99, Math.max(0, Number(options.threshold ?? DEFAULT_SIMILARITY_THRESHOLD) || DEFAULT_SIMILARITY_THRESHOLD));
     const limit = Math.min(Math.max(parseInt(String(options.limit ?? DEFAULT_BATCH_LIMIT), 10) || DEFAULT_BATCH_LIMIT, 1), 1000);
     const offset = Math.max(parseInt(String(options.offset ?? 0), 10) || 0, 0);

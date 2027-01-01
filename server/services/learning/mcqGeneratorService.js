@@ -191,7 +191,7 @@ async function generateAndStoreMCQs(db, ai, topic, knowledge, { serverConfig = n
         // This was the last core-loop path still pinned to a single provider.
         const candidates = serverConfig
             ? getProviderCandidates({ provider }, serverConfig)
-            : [{ provider: provider === 'auto' ? 'gemini' : provider, model }];
+            : [{ provider: provider === 'auto' ? 'claude' : provider, model }];
         if (candidates.length === 0 || !candidates[0].provider) {
             throw new Error('No AI provider available for MCQ generation');
         }

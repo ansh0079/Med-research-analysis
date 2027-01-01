@@ -18,7 +18,7 @@ const { loadEnv, serverConfig } = require('../../config');
 loadEnv();
 
 const db = require('../../database');
-const { embedBatch } = require('../services/questionIndex/batchEmbed');
+const { embedBatch, MODEL_ID } = require('../services/questionIndex/batchEmbed');
 const { loadSources, buildIndex, writeIndex } = require('../services/questionIndex/questionIndexService');
 const { DEFAULT_THRESHOLDS } = require('../services/questionIndex/classify');
 
@@ -34,7 +34,8 @@ const REPORT = value('--report', path.join(process.cwd(), 'question-topic-index-
 const thresholds = { ...DEFAULT_THRESHOLDS, ...(value('--thresholds') ? JSON.parse(value('--thresholds')) : {}) };
 
 const crypto = require('crypto');
-const textKey = (text) => crypto.createHash('sha1').update(String(text)).digest('hex');
+// The model is part of the key: vectors from different models cannot be compared.
+const textKey = (text) => crypto.createHash('sha1').update(`${MODEL_ID}|${text}`).digest('hex');
 const DIM = 384;
 
 function loadEmbeddingCache(dir) {
@@ -117,7 +118,6 @@ function examples(questions, category, n = 8) {
     console.log(`Loaded ${sources.questions.length} questions, ${sources.topics.length} topics, ${sources.recs.length} guideline rows, ${sources.papers.length} papers`);
 
     const rawEmbed = (texts, label) => embedBatch(texts, {
-        geminiKey: serverConfig.keys.gemini,
         onProgress: (done, total) => { if (done === total || done % 2000 === 0) console.log(`  embedded ${label}: ${done}/${total}`); },
     });
     // --cache DIR keeps embeddings between runs, keyed by text, so tuning thresholds costs nothing.
