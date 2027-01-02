@@ -29,12 +29,11 @@ function registerGuidelineRoutes(app, { db, serverConfig, cache, rateLimit, requ
     });
 
     // Single guideline source document with its synopsis (public read, rate-limited).
-    // full_text is a document ingested from an open-access source, not user content --
-    // it is included on request only, since it can run to tens of thousands of words.
+    // Stored full text is for internal use (retrieval, synopsis, questions) and is
+    // never returned: readers follow source_url to the publisher's copy.
     app.get('/api/guideline-documents/:id', rateLimit(60, 60), async (req, res) => {
         try {
-            const includeFullText = req.query.fullText === 'true';
-            const doc = await db.getGuidelineDocumentWithSynopsis(req.params.id, { includeFullText });
+            const doc = await db.getGuidelineDocumentWithSynopsis(req.params.id);
             if (!doc) return res.status(404).json({ error: 'Guideline document not found' });
             res.json({ document: doc });
         } catch (error) {

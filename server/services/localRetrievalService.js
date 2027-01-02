@@ -72,6 +72,9 @@ function isCachedArticleOnTopic(query, article = {}) {
     return Boolean(acronym) && new RegExp(`\\b${acronym}\\b`).test(String(article.title || ''));
 }
 
+// A stored document's text ranks it, but only an abstract-sized opening leaves the server.
+const LOCAL_ABSTRACT_MAX_CHARS = 3000;
+
 async function searchLocalArticleCache(db, {
     query,
     limit = 20,
@@ -95,7 +98,11 @@ async function searchLocalArticleCache(db, {
     })).filter((article) => assessTopicRelevance(query, article).accepted);
     const onTopic = cached.filter((article) => isCachedArticleOnTopic(query, article));
     const articles = [...new Map([...onTopic, ...local].map((article) => [String(article.pmid || article.uid || article.doi), article])).values()];
-    const ranked = rankLocalArticlesHybrid(articles, query, limit);
+    const ranked = rankLocalArticlesHybrid(articles, query, limit).map((article) => (
+        article.documentId && String(article.abstract || '').length > LOCAL_ABSTRACT_MAX_CHARS
+            ? { ...article, abstract: article.abstract.slice(0, LOCAL_ABSTRACT_MAX_CHARS) }
+            : article
+    ));
     return {
         articles: ranked,
         used: ranked.length > 0,
